@@ -1,0 +1,1023 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>Iron Dawn 1936</title>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;600&family=Old+Standard+TT:wght@700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: grand-strategy war room, Asia-Pacific 1936
+IDEA: a general-staff map table with painted territories, brass counters and a daily newspaper
+PICTURE: the zoomable real-coastline map fills the screen
+COLOUR: slate sea, one strong colour per nation, brass accent, newsprint for the paper
+TYPE/LAYOUT: Barlow Condensed + Barlow, Old Standard for headlines; top bar, map, command panel */
+:root{color-scheme:dark;--bg:#0f1317;--pan:#192026;--pan2:#222a31;--line:#36414b;--ink:#ece6d6;--mute:#9aa3a9;--brass:#d8aa4e;--good:#86cf91;--bad:#f07c6c}
+*{box-sizing:border-box;min-width:0}html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 Barlow,system-ui,sans-serif;overflow:hidden}
+h1,h2,h3{font-family:'Barlow Condensed',sans-serif;font-weight:700;margin:0;line-height:1.05}
+button{font:600 14px Barlow,sans-serif;color:var(--ink);background:var(--pan2);border:1px solid var(--line);border-radius:6px;min-height:40px;padding:6px 11px;cursor:pointer}
+button:hover:not(:disabled){border-color:var(--brass)}button:focus-visible,input:focus-visible{outline:2px solid var(--brass);outline-offset:2px}
+button:disabled{opacity:.4;cursor:default}button.pri{background:var(--brass);color:#1a1408;border-color:var(--brass)}button.red{background:#a8322a;border-color:#a8322a}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+
+<style>
+.app{display:flex;flex-direction:column;height:100dvh}
+.top{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;padding:7px 12px;background:#0a0d10;border-bottom:1px solid var(--line)}
+.who{display:flex;align-items:center;gap:9px;margin-right:auto}.who .fl{width:36px;height:24px}.who h1{font-size:20px}.who small{display:block;color:var(--mute);font-size:12.5px}
+.stats{display:flex;gap:3px 13px;flex-wrap:wrap;font-size:13.5px}.stats b{font:700 16px 'Barlow Condensed',sans-serif;margin-right:3px}.stats span{white-space:nowrap;color:var(--mute)}.stats .warn b{color:var(--bad)}
+.ctl{display:flex;gap:4px;flex-wrap:wrap}.ctl button{min-width:40px;padding:6px 8px}.ctl .on{border-color:var(--brass);color:var(--brass)}
+.fl{display:inline-block;width:30px;height:20px;border:1px solid #000;vertical-align:middle;flex:none;background:#333}.fl svg{display:block;width:100%;height:100%}
+</style>
+<div class="app">
+<header class="top">
+  <div class="who"><span class="fl" id="tflag"></span><div><h1 id="tname">Iron Dawn 1936</h1><small id="tsub">Loading map…</small></div></div>
+  <div class="stats" id="stats"></div>
+  <div class="ctl"><button id="play" aria-label="Pause or play">❚❚</button><button id="mus">Music on</button><button id="menu">Menu</button></div>
+</header>
+
+<style>
+.body{flex:1;display:flex;min-height:0}
+.mapbox{flex:1;position:relative;min-height:0;background:#16303f;overflow:hidden}
+#tc{position:absolute;inset:0;width:100%;height:100%}#sv{position:absolute;inset:0;width:100%;height:100%;touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab}
+.cell{stroke:rgba(10,12,14,.5);stroke-width:.6;vector-effect:non-scaling-stroke;cursor:pointer;fill-rule:evenodd}
+.neu{fill:#5f5c55;fill-rule:evenodd}.coast{fill:none;stroke:#0b1820;stroke-width:1.2;vector-effect:non-scaling-stroke;pointer-events:none;fill-rule:evenodd}
+.grat{stroke:#fff;stroke-opacity:.05;vector-effect:non-scaling-stroke}
+.lb{font:600 12px Barlow,sans-serif;fill:#fff;text-anchor:middle;paint-order:stroke;stroke:#0b0d10;stroke-width:3.2px;pointer-events:none}
+.nl{font:700 16px 'Barlow Condensed',sans-serif;fill:#fff;fill-opacity:.85;text-anchor:middle;paint-order:stroke;stroke:#0b0d10;stroke-width:3px;letter-spacing:.06em;pointer-events:none}
+.tk text{font:700 12px 'Barlow Condensed',sans-serif;fill:#fff;text-anchor:middle;pointer-events:none}
+.route{fill:none;stroke-width:2;stroke-dasharray:6 5;vector-effect:non-scaling-stroke;pointer-events:none}
+.mapui{position:absolute;right:10px;bottom:46px;display:flex;flex-direction:column;gap:6px}.mapui button{width:44px;height:44px;padding:0;font-size:20px;background:rgba(20,26,31,.92)}
+.hint{position:absolute;left:10px;top:10px;right:64px;pointer-events:none;display:flex;flex-direction:column;gap:6px;align-items:flex-start}
+.hint div{background:rgba(12,15,18,.9);border:1px solid var(--line);border-radius:6px;padding:6px 10px;font-size:13.5px;max-width:100%}
+.hint .bad{border-color:var(--bad);color:#ffd2cb}.hint .good{border-color:var(--good);color:#d6f5db}
+.ticker{position:absolute;left:0;right:0;bottom:0;background:#e9e1cc;color:#1d1a14;font:700 14px 'Old Standard TT',serif;padding:9px 12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer;border-top:2px solid #1d1a14}
+.ticker span{font:600 12px Barlow;letter-spacing:.04em;background:#1d1a14;color:#e9e1cc;padding:2px 6px;margin-right:8px;border-radius:2px}
+.side{width:400px;background:var(--pan);border-left:1px solid var(--line);display:flex;flex-direction:column;min-height:0}
+@media(max-width:900px){.body{flex-direction:column}.side{width:auto;height:45%;border-left:0;border-top:1px solid var(--line)}}
+@media (orientation:landscape) and (max-height:600px){.body{flex-direction:row}.side{width:min(340px,42vw);height:auto;border-top:0;border-left:1px solid var(--line)}
+ .top{padding:3px 8px;gap:4px 10px;flex-wrap:nowrap;overflow-x:auto}.who{gap:6px}.who small{display:none}.who h1{font-size:16px;white-space:nowrap}.who .fl{width:28px;height:19px}
+ .stats{flex-wrap:nowrap;font-size:12px;gap:9px}.stats b{font-size:14px}.ctl button{min-height:32px;padding:3px 8px;font-size:12px}
+ .ticker{padding:4px 10px;font-size:12px}.mapui{bottom:30px;right:6px;gap:4px}.mapui button{width:38px;height:38px}.hint{top:6px;left:6px}
+ .tabs button{min-height:34px;padding:3px 6px;font-size:12.5px}.pnl{padding:8px 10px}.pnl h3{font-size:19px}.g2 button{min-height:36px;font-size:13px}
+ .card{padding:14px}.card h2{font-size:28px}.pick{grid-template-columns:repeat(auto-fill,minmax(180px,1fr))}.pick button{min-height:110px}.np{padding:12px 14px}.np h2{font-size:21px}}
+.tabs{display:flex;border-bottom:1px solid var(--line);flex:none;overflow-x:auto}.tabs button{flex:1;border:0;border-radius:0;background:none;color:var(--mute);border-bottom:3px solid transparent;padding:6px 8px;white-space:nowrap;position:relative}
+.tabs button.on{color:var(--ink);border-bottom-color:var(--brass)}.tabs i{position:absolute;top:6px;right:4px;width:8px;height:8px;border-radius:50%;background:var(--bad)}
+.pnl{padding:12px 14px;overflow-y:auto;flex:1}.pnl h3{font-size:23px}.pnl h4{font:700 18px 'Barlow Condensed';margin:16px 0 4px}.pnl p{margin:4px 0 10px;color:var(--mute)}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}.g2 button small,.full small{display:block;font-weight:400;opacity:.75}.full{width:100%;margin:4px 0}
+.row{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line)}.row>div{flex:1}.row small{display:block;color:var(--mute)}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:2px 14px;margin:8px 0;font-size:14px}.kv span{color:var(--mute)}
+.lead{display:flex;gap:12px;align-items:center;padding:10px;background:var(--pan2);border-radius:8px;margin:8px 0}.lead small{color:var(--mute)}
+.por{width:64px;height:64px;border-radius:8px;flex:none;overflow:hidden;border:2px solid rgba(255,255,255,.35)}.por.s{width:40px;height:40px;border-radius:50%}
+.pip{display:inline-block;width:11px;height:6px;margin-right:2px;background:var(--line);border-radius:2px}.pip.f{background:var(--brass)}
+.bar{height:7px;background:#3a2522;border-radius:4px;overflow:hidden;margin-top:4px}.bar i{display:block;height:100%;background:var(--good)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.chips button{min-height:36px;font-size:13px}
+.chat{display:flex;flex-direction:column;gap:8px;margin:10px 0}.msg{max-width:88%;padding:8px 11px;border-radius:10px;font-size:14px}.msg.me{align-self:flex-end;background:#2c4b6e}.msg.th{align-self:flex-start;background:var(--pan2)}.msg small{display:block;color:var(--mute);margin-top:4px;font-size:12px}
+.send{display:flex;gap:6px;position:sticky;bottom:0;background:var(--pan);padding:6px 0}.send input{flex:1;font:16px Barlow;background:#0f1418;color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:8px 10px;min-height:44px}
+.paper{background:#ece4cf;color:#1d1a14;border-radius:4px;padding:10px 12px;margin-bottom:10px}.paper b{font:700 17px/1.2 'Old Standard TT',serif;display:block}.paper small{font-size:12px;color:#5b5446}.paper p{color:#2c2820;margin:4px 0 0;font-size:14px}
+</style>
+<div class="body">
+  <div class="mapbox" id="box">
+    <canvas id="tc"></canvas><svg id="sv"><g id="dc"></g><g id="du"></g></svg>
+    <div class="hint" id="hint"></div>
+    <div class="mapui"><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">−</button><button id="zhome" aria-label="Go to capital" style="font-size:16px">★</button></div>
+    <div class="ticker" id="ticker"><span>NEWS</span>Loading the map of the Asia-Pacific…</div>
+  </div>
+  <aside class="side">
+    <div class="tabs" id="tabs"><button data-t="city" class="on">City</button><button data-t="mil">Military</button><button data-t="nat">Nation</button><button data-t="dip">Diplomacy</button><button data-t="news">News</button></div>
+    <div class="pnl" id="pnl"></div>
+  </aside>
+</div>
+</div>
+
+<style>
+.ov{position:fixed;inset:0;background:rgba(5,7,9,.88);display:grid;place-items:center;padding:14px;z-index:9;overflow:auto}
+.card{background:var(--pan);border:1px solid var(--line);border-radius:10px;max-width:820px;width:100%;padding:22px;max-height:94dvh;overflow:auto}
+.card h2{font-size:44px;color:var(--brass)}.card>p{color:var(--mute);margin:6px 0 12px}
+.pick{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px;margin:12px 0}
+.pick button{display:flex;flex-direction:column;align-items:flex-start;gap:3px;text-align:left;padding:12px;min-height:150px}
+.pick .fl{width:46px;height:30px}.pick b{font:700 21px 'Barlow Condensed'}.pick small{color:var(--mute);font-weight:400;font-size:13px}
+.how{color:var(--mute);font-size:14px;padding-left:18px;margin:6px 0}
+.np{background:#ece4cf;color:#1d1a14;max-width:560px;width:100%;padding:20px 22px;border-radius:4px;box-shadow:0 20px 60px rgba(0,0,0,.6);max-height:92dvh;overflow:auto}
+.np .mast{font:700 30px 'Old Standard TT',serif;text-align:center;border-bottom:3px double #1d1a14;padding-bottom:6px}.np .dt{text-align:center;font-size:12px;letter-spacing:.1em;margin:4px 0 12px;color:#5b5446}
+.np h2{font:700 28px/1.12 'Old Standard TT',serif;color:#1d1a14;margin:0 0 8px}.np p{font-size:15px;color:#2c2820}.np .row{border-color:#c9bea4}.np button{background:#1d1a14;color:#ece4cf;border-color:#1d1a14;margin:6px 6px 0 0}
+.fld{display:flex;flex-direction:column;gap:4px;margin:8px 0;font-size:14px;color:var(--mute)}.fld input,.fld select{font:16px Barlow;background:#0f1418;color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:8px;min-height:44px}.fld input[type=color]{padding:2px;width:100%}.fld input[type=checkbox]{min-height:0;width:20px;height:20px;vertical-align:middle}
+#tflag{cursor:pointer}
+.grp{font:700 20px 'Barlow Condensed';color:var(--brass);margin:14px 0 0}
+.vote{display:grid;grid-template-columns:minmax(0,1fr) 3fr auto;gap:4px 8px;align-items:center;font-size:14px;margin:10px 0}.vote i{display:block;height:12px;background:#1d1a14}
+</style>
+<div class="ov" id="ov"><div class="card" id="card"><h2>Iron Dawn 1936</h2><p>Loading the map…</p></div></div>
+<div class="ov" id="md" style="display:none"><div class="np" id="np"></div></div>
+<div class="ov" id="mn" style="display:none;z-index:11"><div class="card" id="mnc" style="max-width:520px"></div></div>
+<div class="ov" id="cz" style="display:none;z-index:10"><div class="card" id="czc" style="max-width:560px"></div></div>
+
+<script>
+window.echarts={registerMap:function(n,g){window.__GEO=typeof g==='string'?JSON.parse(g):g}};
+</script>
+<script>
+{
+const $=s=>document.querySelector(s);
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),hash=s=>{let h=7;for(const c of s)h=(h*31+c.charCodeAt(0))|0;return Math.abs(h)};
+// ---------- projection (Mercator) ----------
+const K=20,LON0=-25,LON1=180,LAT1=72,LAT2=-47,mer=la=>Math.log(Math.tan(Math.PI/4+clamp(la,-80,80)*Math.PI/360));
+const MW=(LON1-LON0)*K,MH=(mer(LAT1)-mer(LAT2))*180/Math.PI*K,X=lo=>(lo-LON0)*K,Y=la=>(mer(LAT1)-mer(la))*180/Math.PI*K;
+const D0=new Date(1936,0,1),dayOf=s=>{const[y,m,d]=s.split('-').map(Number);return Math.round((new Date(y,m-1,d)-D0)/864e5)};
+// ---------- flags ----------
+const star=(cx,cy,n,ro,ri,rot=-90)=>{let p=[];for(let i=0;i<n*2;i++){const r=i%2?ri:ro,a=(rot+i*180/n)*Math.PI/180;p.push((cx+r*Math.cos(a)).toFixed(2)+','+(cy+r*Math.sin(a)).toFixed(2))}return p.join(' ')};
+const UJ='<rect width="15" height="10" fill="#012169"/><path d="M0,0L15,10M15,0L0,10" stroke="#fff" stroke-width="2"/><path d="M0,0L15,10M15,0L0,10" stroke="#c8102e" stroke-width=".66"/><path d="M7.5,0V10M0,5H15" stroke="#fff" stroke-width="3.3"/><path d="M7.5,0V10M0,5H15" stroke="#c8102e" stroke-width="2"/>';
+const stripes=(cs,h=20)=>cs.map((c,i)=>`<rect y="${i*h/cs.length}" width="30" height="${h/cs.length+.05}" fill="${c}"/>`).join('');
+const FL={
+ jp:'<rect width="30" height="20" fill="#fff"/><circle cx="15" cy="10" r="6" fill="#bc002d"/>',
+ mk:'<rect width="30" height="20" fill="#ffd200"/><rect width="10" height="2.5" fill="#e60012"/><rect y="2.5" width="10" height="2.5" fill="#0033a0"/><rect y="5" width="10" height="2.5" fill="#fff"/><rect y="7.5" width="10" height="2.5" fill="#000"/>',
+ kr:'<rect width="30" height="20" fill="#fff"/><g transform="rotate(33.7 15 10)"><path d="M10,10A5,5 0 0 1 20,10A2.5,2.5 0 0 1 15,10A2.5,2.5 0 0 0 10,10Z" fill="#cd2e3a"/><path d="M10,10A5,5 0 0 0 20,10A2.5,2.5 0 0 1 15,10A2.5,2.5 0 0 0 10,10Z" fill="#0047a0"/></g>'+[[5,3.6,33.7],[25,16.4,33.7],[25,3.6,-33.7],[5,16.4,-33.7]].map(([x,y,r])=>`<g transform="rotate(${r} ${x} ${y})" fill="#000">${[-1.4,0,1.4].map(o=>`<rect x="${x-2.5}" y="${y+o-.45}" width="5" height=".9"/>`).join('')}</g>`).join(''),
+ fm:'<rect width="30" height="20" fill="#1c3f94"/><ellipse cx="15" cy="11" rx="6" ry="2.6" fill="#f4c430"/><circle cx="21" cy="8.6" r="2" fill="#f4c430"/><path d="M9.5,10.5Q6,7 8,5" stroke="#f4c430" stroke-width="1" fill="none"/><path d="M11,13v3M14,13.5v3M17,13.5v3M19,13v3" stroke="#f4c430" stroke-width="1"/>',
+ roc:'<rect width="30" height="20" fill="#fe0000"/><rect width="15" height="10" fill="#000095"/><polygon points="'+star(7.5,5,12,3.9,2.2)+'" fill="#fff"/><circle cx="7.5" cy="5" r="2.15" fill="#000095"/><circle cx="7.5" cy="5" r="1.8" fill="#fff"/>',
+ csr:'<rect width="30" height="20" fill="#c8102e"/><path d="M4.2,9.6A3.8,3.8 0 1 0 9.4,3.4" stroke="#ffde00" stroke-width="1.2" fill="none"/><path d="M4,4L9.2,9.2" stroke="#ffde00" stroke-width="1.1"/><rect x="2.6" y="2.9" width="3" height="1.5" transform="rotate(-45 4.1 3.65)" fill="#ffde00"/>',
+ th:stripes(['#a51931','#f4f5f8','#2d2a4a','#2d2a4a','#f4f5f8','#a51931']),
+ fms:stripes(['#fff','#d0102a','#f7c600','#111'])+'<ellipse cx="15" cy="10" rx="4.6" ry="3.6" fill="#fff"/><ellipse cx="15" cy="10.4" rx="3" ry="1.4" fill="#d9831f"/><circle cx="17.6" cy="9.3" r="1" fill="#d9831f"/>',
+ my:stripes(Array.from({length:11},(_,i)=>i%2?'#fff':'#cc0001'))+'<rect width="15" height="10.9" fill="#010066"/><circle cx="5.6" cy="5.45" r="3.7" fill="#fc0"/><circle cx="6.8" cy="5.45" r="3.1" fill="#010066"/><polygon points="'+star(10.9,5.45,11,2.6,1.15)+'" fill="#fc0"/>',
+ ss:'<rect width="30" height="20" fill="#012169"/>'+UJ+'<circle cx="22.5" cy="10" r="3.6" fill="#fff"/><polygon points="22.5,7 25,10 22.5,13 20,10" fill="#c8102e"/><g fill="#f4c430"><circle cx="22.5" cy="8.9" r=".55"/><circle cx="21.6" cy="10.8" r=".55"/><circle cx="23.4" cy="10.8" r=".55"/></g>',
+ sg:'<rect width="30" height="10" fill="#ef3340"/><rect y="10" width="30" height="10" fill="#fff"/><circle cx="6" cy="5" r="3.4" fill="#fff"/><circle cx="7.4" cy="5" r="3.2" fill="#ef3340"/>'+[[10,2.9],[12,4.3],[11.3,6.6],[8.7,6.6],[8.1,4.3]].map(([x,y])=>`<polygon points="${star(x,y,5,.75,.3)}" fill="#fff"/>`).join(''),
+ bn:'<rect width="30" height="20" fill="#f7e017"/><polygon points="0,4 0,10 30,18 30,12" fill="#fff"/><polygon points="0,10 0,14 30,22 30,18" fill="#111"/>',
+ nl:stripes(['#ae1c28','#fff','#21468b']),id:stripes(['#e70011','#fff']),
+ ph:'<rect width="30" height="10" fill="#0038a8"/><rect y="10" width="30" height="10" fill="#ce1126"/><polygon points="0,0 17.3,10 0,20" fill="#fff"/><polygon points="'+star(5.8,10,8,2.6,1.2,-90)+'" fill="#fcd116"/><circle cx="5.8" cy="10" r="1.2" fill="#fcd116"/>'+[[1.6,2.4],[1.6,17.6],[14.6,10]].map(([x,y])=>`<polygon points="${star(x,y,5,.9,.36)}" fill="#fcd116"/>`).join(''),
+ fic:'<rect width="30" height="20" fill="#f6d02f"/><rect width="3.33" height="6.67" fill="#002395"/><rect x="3.33" width="3.33" height="6.67" fill="#fff"/><rect x="6.67" width="3.33" height="6.67" fill="#ed2939"/>',
+ vm:'<rect width="30" height="20" fill="#da251d"/><polygon points="'+star(15,10,5,6,2.4)+'" fill="#ff0"/>',
+ bur:'<rect width="30" height="20" fill="#012169"/>'+UJ+'<circle cx="22.5" cy="10" r="3.6" fill="#f4c430"/><ellipse cx="22.3" cy="10.8" rx="1.8" ry="1.2" fill="#1f6f4a"/><path d="M22.9,10.2l.5,-2.4" stroke="#1f6f4a" stroke-width=".7"/>',
+ dob:stripes(['#fecb00','#34b233','#ea2839'])+'<ellipse cx="15" cy="11" rx="3" ry="2" fill="#1d1a14"/><path d="M16.5,10l1.2,-3.3" stroke="#1d1a14" stroke-width="1"/><path d="M12.5,11.5Q9,8 11,6" stroke="#1d1a14" stroke-width="1.2" fill="none"/>',
+ au:'<rect width="30" height="20" fill="#012169"/>'+UJ+'<polygon points="'+star(7.5,15,7,2.5,1.1)+'" fill="#fff"/>'+[[22.5,16.8,1.15],[19,9.8,1.1],[22.5,3.4,1.1],[25.6,8.6,1.05]].map(([x,y,r])=>`<polygon points="${star(x,y,7,r,r*.45)}" fill="#fff"/>`).join('')+`<polygon points="${star(23.9,11.6,5,.6,.25)}" fill="#fff"/>`,
+ su:'<rect width="30" height="20" fill="#cc0000"/><g transform="translate(1.2 2.2) scale(.62)"><path d="M4.2,9.6A3.8,3.8 0 1 0 9.4,3.4" stroke="#ffde00" stroke-width="1.4" fill="none"/><path d="M4,4L9.2,9.2" stroke="#ffde00" stroke-width="1.3"/><rect x="2.6" y="2.9" width="3" height="1.5" transform="rotate(-45 4.1 3.65)" fill="#ffde00"/></g><polygon points="'+star(5.2,1.9,5,1,.4)+'" fill="none" stroke="#ffde00" stroke-width=".3"/>',
+ raj:'<rect width="30" height="20" fill="#012169"/>'+UJ+'<circle cx="22.5" cy="10" r="3.8" fill="#f4c430"/><polygon points="'+star(22.5,10,5,2.6,1.05)+'" fill="#fff"/>',
+ inc:stripes(['#ff9933','#fff','#138808'])+'<circle cx="15" cy="10" r="2.3" fill="none" stroke="#000080" stroke-width=".6"/><path d="M15,7.7V12.3M12.7,10H17.3M13.4,8.4L16.6,11.6M16.6,8.4L13.4,11.6" stroke="#000080" stroke-width=".35"/>',
+ np:'<rect width="30" height="20" fill="#1d2a33"/><polygon points="8,1 20,10.5 11,10.5 21,19 8,19" fill="#dc143c" stroke="#003893" stroke-width="1.1"/><circle cx="11.5" cy="8.4" r="1.3" fill="#fff"/><polygon points="'+star(11.5,15.5,12,1.9,1.1)+'" fill="#fff"/>',
+ bt:'<polygon points="0,0 30,0 0,20" fill="#ffd520"/><polygon points="30,0 30,20 0,20" fill="#ff4e12"/><path d="M7,15Q11,9 15,11T23,5" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round"/>',
+ ir:stripes(['#239f40','#fff','#da0000'])+'<circle cx="15" cy="10" r="2.6" fill="#f2c12e"/><ellipse cx="14.4" cy="10.6" rx="1.6" ry=".9" fill="#a0522d"/>',
+ iq:stripes(['#000','#fff','#007a3d'])+'<polygon points="0,0 7.5,6.67 7.5,13.33 0,20" fill="#ce1126"/><polygon points="'+star(3.4,7.6,7,1.4,.6)+'" fill="#fff"/><polygon points="'+star(3.4,12.4,7,1.4,.6)+'" fill="#fff"/>',
+ tr:'<rect width="30" height="20" fill="#e30a17"/><circle cx="11" cy="10" r="5" fill="#fff"/><circle cx="12.25" cy="10" r="4" fill="#e30a17"/><polygon points="'+star(17,10,5,2.5,1,180)+'" fill="#fff"/>',
+ sy:stripes(['#007a3d','#fff','#000'])+[9,15,21].map(x=>`<polygon points="${star(x,10,5,1.8,.72)}" fill="#ce1126"/>`).join(''),
+ pal:'<rect width="30" height="20" fill="#c8102e"/>'+UJ+'<circle cx="22.5" cy="10" r="3.6" fill="#fff"/><rect x="20.3" y="9.5" width="4.4" height="1" fill="#333"/>',
+ arab:stripes(['#000','#007a3d','#fff'])+'<polygon points="0,0 11,10 0,20" fill="#ce1126"/>',
+ sa:'<rect width="30" height="20" fill="#006c35"/><path d="M8,7q2,-2 4,0t4,0t4,0t3,0M9,9.5q3,-1.5 6,0t6,0" stroke="#fff" stroke-width=".9" fill="none"/><rect x="8" y="13" width="15" height="1" fill="#fff"/><rect x="21.5" y="12" width="1" height="3" fill="#fff"/>',
+ ye:'<rect width="30" height="20" fill="#c8102e"/><path d="M8,11.5H21" stroke="#fff" stroke-width="1.2"/><path d="M21,10V13" stroke="#fff" stroke-width="1"/>'+[[9,7],[12,5.5],[15,5],[18,5.5],[21,7]].map(([x,y])=>`<polygon points="${star(x,y,5,.9,.36)}" fill="#fff"/>`).join(''),
+ om:'<rect width="30" height="20" fill="#c8102e"/>',ts:'<rect width="30" height="20" fill="#c8102e"/><rect width="7" height="20" fill="#fff"/>',
+ qa:'<rect width="30" height="20" fill="#8a1538"/><polygon points="0,0 8,0 10,1.1 8,2.2 10,3.3 8,4.4 10,5.5 8,6.6 10,7.7 8,8.8 10,10 8,11.1 10,12.2 8,13.3 10,14.4 8,15.5 10,16.6 8,17.7 10,18.8 8,20 0,20" fill="#fff"/>',
+ uae:stripes(['#00732f','#fff','#000'])+'<rect width="8" height="20" fill="#ff0000"/>',
+ gb:'<g transform="scale(2)">'+UJ+'</g>',ie:'<rect width="10" height="20" fill="#169b62"/><rect x="10" width="10" height="20" fill="#fff"/><rect x="20" width="10" height="20" fill="#ff883e"/>',
+ fr:'<rect width="10" height="20" fill="#002395"/><rect x="10" width="10" height="20" fill="#fff"/><rect x="20" width="10" height="20" fill="#ed2939"/>',
+ es2:stripes(['#c60b1e','#ffc400','#6c2a7a']),esn:stripes(['#aa151b','#f1bf00','#f1bf00','#aa151b']),
+ pt:'<rect width="30" height="20" fill="#f00"/><rect width="12" height="20" fill="#060"/><circle cx="12" cy="10" r="3.6" fill="none" stroke="#ff0" stroke-width="1.1"/><rect x="10.6" y="8.3" width="2.8" height="3.6" rx=".6" fill="#fff" stroke="#f00" stroke-width=".5"/>',
+ be:'<rect width="10" height="20" fill="#000"/><rect x="10" width="10" height="20" fill="#fdda24"/><rect x="20" width="10" height="20" fill="#ef3340"/>',
+ lu:stripes(['#ed2939','#fff','#00a1de']),ch:'<rect width="30" height="20" fill="#d52b1e"/><rect x="13" y="4" width="4" height="12" fill="#fff"/><rect x="9" y="8" width="12" height="4" fill="#fff"/>',
+ de:stripes(['#000','#fff','#dd0000']),at:stripes(['#ed2939','#fff','#ed2939']),
+ cs:'<rect width="30" height="10" fill="#fff"/><rect y="10" width="30" height="10" fill="#d7141a"/><polygon points="0,0 15,10 0,20" fill="#11457e"/>',
+ pl:'<rect width="30" height="10" fill="#fff"/><rect y="10" width="30" height="10" fill="#dc143c"/>',hu:stripes(['#ce2939','#fff','#477050']),
+ it:'<rect width="10" height="20" fill="#009246"/><rect x="10" width="10" height="20" fill="#fff"/><rect x="20" width="10" height="20" fill="#ce2b37"/><rect x="12.6" y="7" width="4.8" height="6" fill="#c00" stroke="#1f4fa0" stroke-width=".6"/><path d="M15,7.5V12.5M13,9.6H17" stroke="#fff" stroke-width="1"/>',
+ yu:stripes(['#003893','#fff','#de0000']),al:'<rect width="30" height="20" fill="#e41e20"/><path d="M15,5l-2,3-5,-1 3,4-3,3 5,-1 2,3 2,-3 5,1-3,-3 3,-4-5,1z" fill="#000"/>',
+ gr:'<rect width="30" height="20" fill="#0d5eaf"/><rect x="12.5" width="5" height="20" fill="#fff"/><rect y="7.5" width="30" height="5" fill="#fff"/>',
+ bg:stripes(['#fff','#00966e','#d62612']),ro:'<rect width="10" height="20" fill="#002b7f"/><rect x="10" width="10" height="20" fill="#fcd116"/><rect x="20" width="10" height="20" fill="#ce1126"/>',
+ dk:'<rect width="30" height="20" fill="#c8102e"/><rect x="9" width="3" height="20" fill="#fff"/><rect y="8.5" width="30" height="3" fill="#fff"/>',
+ no:'<rect width="30" height="20" fill="#ba0c2f"/><rect x="8.5" width="5" height="20" fill="#fff"/><rect y="7.5" width="30" height="5" fill="#fff"/><rect x="9.75" width="2.5" height="20" fill="#00205b"/><rect y="8.75" width="30" height="2.5" fill="#00205b"/>',
+ se:'<rect width="30" height="20" fill="#006aa7"/><rect x="9" width="3.4" height="20" fill="#fecc00"/><rect y="8.3" width="30" height="3.4" fill="#fecc00"/>',
+ fi:'<rect width="30" height="20" fill="#fff"/><rect x="8.5" width="4.5" height="20" fill="#003580"/><rect y="7.75" width="30" height="4.5" fill="#003580"/>',
+ ee:stripes(['#0072ce','#000','#fff']),lv:'<rect width="30" height="20" fill="#9e3039"/><rect y="8" width="30" height="4" fill="#fff"/>',lt:stripes(['#fdb913','#006a44','#c1272d']),
+ af:'<rect width="10" height="20" fill="#000"/><rect x="10" width="10" height="20" fill="#d32011"/><rect x="20" width="10" height="20" fill="#007a36"/><circle cx="15" cy="10" r="3.2" fill="none" stroke="#fff" stroke-width=".9"/>',
+ mn:'<rect width="30" height="20" fill="#c4272f"/><rect x="10" width="10" height="20" fill="#015197"/><polygon points="'+star(5,7,5,1.6,.65)+'" fill="#f9cf02"/><rect x="3.6" y="10" width="2.8" height="5" fill="#f9cf02"/>',
+ tb:'<rect width="30" height="20" fill="#1f3f9e"/><polygon points="15,20 0,0 6,0" fill="#c8102e"/><polygon points="15,20 12,0 18,0" fill="#c8102e"/><polygon points="15,20 24,0 30,0" fill="#c8102e"/><polygon points="15,20 30,8 30,14" fill="#c8102e"/><polygon points="15,20 0,8 0,14" fill="#c8102e"/><polygon points="6,20 15,11 24,20" fill="#fff"/><circle cx="15" cy="8" r="3" fill="#ffd200"/>',
+ eg:'<rect width="30" height="20" fill="#007a3d"/><circle cx="12" cy="10" r="5" fill="#fff"/><circle cx="13.6" cy="10" r="4.2" fill="#007a3d"/>'+[[17,7],[18.6,10],[17,13]].map(([x,y])=>`<polygon points="${star(x,y,5,1.2,.5)}" fill="#fff"/>`).join(''),
+ kw:'<rect width="30" height="20" fill="#ce1126"/><rect x="9" y="9" width="12" height="2" fill="#fff"/>',
+ reb:'<rect width="30" height="20" fill="#1b1b1b"/><polygon points="0,20 30,0 30,20" fill="#8b1a1a"/>'};
+const EMB={none:()=>'',star:c=>`<polygon points="${star(15,10,5,4.2,1.7)}" fill="${c}"/>`,crescent:c=>`<circle cx="13" cy="10" r="4.4" fill="${c}"/><circle cx="14.4" cy="10" r="3.6" fill="var(--bgc)"/><polygon points="${star(18.6,10,5,1.8,.7)}" fill="${c}"/>`,sun:c=>`<polygon points="${star(15,10,12,4.6,2.6)}" fill="${c}"/><circle cx="15" cy="10" r="2.3" fill="${c}"/>`,circle:c=>`<circle cx="15" cy="10" r="4.2" fill="${c}"/>`,hammer:c=>`<g transform="translate(9.8 4.5) scale(1.05)"><path d="M4.2,9.6A3.8,3.8 0 1 0 9.4,3.4" stroke="${c}" stroke-width="1.3" fill="none"/><path d="M4,4L9.2,9.2" stroke="${c}" stroke-width="1.2"/><rect x="2.6" y="2.9" width="3" height="1.5" transform="rotate(-45 4.1 3.65)" fill="${c}"/></g>`};
+function cflag(o){const[a,b,c]=o.c;let g='';if(o.p==='h2')g=stripes([a,b]);else if(o.p==='h3')g=stripes([a,b,c]);else if(o.p==='v3')g=`<rect width="10" height="20" fill="${a}"/><rect x="10" width="10" height="20" fill="${b}"/><rect x="20" width="10" height="20" fill="${c}"/>`;
+ else if(o.p==='diag')g=`<polygon points="0,0 30,0 0,20" fill="${a}"/><polygon points="30,0 30,20 0,20" fill="${b}"/>`;else g=`<rect width="30" height="20" fill="${b}"/><rect width="13" height="9" fill="${a}"/>`;
+ const bgc=o.p==='v3'?b:o.p==='h3'?b:a;return g+(EMB[o.e]||EMB.none)(o.ec).replace(/var\(--bgc\)/g,bgc)}
+const flag=c=>`<span class="fl"><svg viewBox="0 0 30 20" preserveAspectRatio="none">${typeof c==='object'?cflag(c):FL[c]||FL.reb}</svg></span>`;
+// ---------- nations (1 Jan 1936) ----------
+const NATD={
+ J:{n:'Japan',n2:'Japan',st:'Empire',col:'#e3cf98',f:'jp',gov:'auth',ind:1,lead:['Okada Keisuke','Prime Minister'],party:'Rikken Minseitō',mon:500,mp:40000,diff:'Easy',
+  elec:{dates:['1936-02-20','1937-04-30'],every:4,keep:1,P:[['Rikken Minseitō','',45,'money'],['Rikken Seiyūkai','',42,'stab'],['Shakai Taishūtō','',13,'mp']]}},
+ U:{n:'Manchukuo',n2:'Manchukuo',st:'Japanese puppet state',over:'Japan',overK:'J',col:'#b9a43a',f:'mk',f2:'mk',gov:'mon',gov2:'mon',lead:['Puyi','Emperor'],lead2:['Puyi','Emperor'],party:'Concordia Association',party2:'Concordia Association',mon:150,mp:15000,diff:'Hard'},
+ K:{n:'Korea (Chōsen)',n2:'Korea',st:'Japanese colony',over:'Japan',overK:'J',col:'#7fb2e5',f:'jp',f2:'kr',gov:'colony',gov2:'dem',lead:['Ugaki Kazushige','Governor-General'],lead2:['Kim Ku','President'],lt2:'President',party:'Government-General of Chōsen',party2:'Korea Independence Party',mon:120,mp:12000,diff:'Hard',
+  elec2:{P:[['Korea Independence Party','Kim Ku',55,'stab'],['Korean National Revolutionary Party','Kim Won-bong',45,'mp']]}},
+ T:{n:'Taiwan (Japanese)',n2:'Formosa',st:'Japanese colony',over:'Japan',overK:'J',col:'#9fd8c9',f:'jp',f2:'fm',gov:'colony',gov2:'auth',lead:['Nakagawa Kenzō','Governor-General'],lead2:['Lin Hsien-tang','Leader'],party:'Government-General of Taiwan',party2:'Taiwanese Local Autonomy Alliance',mon:110,mp:6000,diff:'Very hard'},
+ C:{n:'Republic of China',n2:'Republic of China',st:'Independent republic',col:'#7a9a3a',f:'roc',gov:'auth',ind:1,lead:['Chiang Kai-shek','Premier'],party:'Kuomintang',mon:400,mp:60000,diff:'Medium'},
+ Q:{n:'Chinese Soviet Republic',n2:'Chinese Soviet Republic',st:'Communist base area',col:'#d1584a',f:'csr',gov:'com',ind:1,lead:['Mao Zedong','Chairman'],party:'Chinese Communist Party',mon:60,mp:8000,diff:'Very hard'},
+ S:{n:'Siam',n2:'Siam',st:'Independent kingdom',col:'#8a6bd3',f:'th',gov:'dem',ind:1,lead:['Phraya Phahon','Prime Minister'],lt2:'Prime Minister',party:"People's Party",mon:150,mp:15000,diff:'Medium',
+  elec:{dates:['1937-11-07'],every:4,P:[["People's Party (military wing)",'Plaek Phibunsongkhram',45,'mp'],["People's Party (civilian wing)",'Pridi Banomyong',40,'money'],['Independents','Phraya Phahon',15,'stab']]}},
+ M:{n:'British Malaya',n2:'Malaya',st:'British colony',overK:'GB',over:'the United Kingdom',col:'#2f62c4',f:'fms',f2:'my',gov:'colony',gov2:'dem',lead:['Sir Shenton Thomas','Governor'],lead2:['Ibrahim Yaacob','Leader'],lt2:'Prime Minister',party:'British colonial administration',party2:'Kesatuan Melayu Muda',mon:150,mp:10000,diff:'Medium',
+  elec2:{P:[['Kesatuan Melayu Muda','Ibrahim Yaacob',60,'stab'],['Malayan Communist Party','Lai Teck',40,'mp']]}},
+ G:{n:'Straits Settlements',n2:'Singapore',st:'British crown colony',overK:'GB',over:'the United Kingdom',col:'#e05592',f:'ss',f2:'sg',gov:'colony',gov2:'auth',lead:['Sir Shenton Thomas','Governor'],lead2:['Tan Cheng Lock','Leader'],party:'British colonial administration',party2:'Straits Chinese British Association',mon:260,mp:4000,diff:'Hard'},
+ B:{n:'Brunei',n2:'Brunei',st:'British protectorate',overK:'GB',over:'the United Kingdom',col:'#f0cf3a',f:'bn',f2:'bn',gov:'colony',gov2:'mon',lead:['Sultan Ahmad Tajuddin','Sultan'],lead2:['Sultan Ahmad Tajuddin','Sultan'],party:'Sultanate (British Resident)',party2:'Sultanate',mon:120,mp:2500,diff:'Very hard'},
+ D:{n:'Dutch East Indies',n2:'Indonesia',st:'Dutch colony',overK:'NL',over:'the Netherlands',col:'#e8822f',col2:'#d93b3b',f:'nl',f2:'id',gov:'colony',gov2:'dem',lead:['B. C. de Jonge','Governor-General'],lead2:['Sukarno','President'],lt2:'President',party:'Dutch colonial administration',party2:'Partai Nasional Indonesia',mon:220,mp:20000,diff:'Easy',
+  elec2:{P:[['Partai Nasional Indonesia','Sukarno',45,'stab'],['Parindra','Soetomo',35,'money'],['Gerindo','Amir Sjarifuddin',20,'mp']]}},
+ P:{n:'Philippine Commonwealth',n2:'Philippines',st:'US Commonwealth',over:'the United States',col:'#22a876',f:'ph',f2:'ph',gov:'colony',gov2:'dem',lead:['Manuel L. Quezon','President'],lead2:['Manuel L. Quezon','President'],lt2:'President',party:'Nacionalista Party',party2:'Nacionalista Party',mon:150,mp:12000,diff:'Medium',
+  elec:{dates:['1938-11-08'],every:3,hold:1,P:[['Nacionalista Party','Manuel L. Quezon',72,'stab'],['Popular Front','Juan Sumulong',28,'money']]}},
+ F:{n:'French Indochina',n2:'Vietnam',st:'French colony',overK:'FR',over:'France',col:'#c26aa8',col2:'#b8433b',f:'fic',f2:'vm',gov:'colony',gov2:'com',lead:['René Robin','Governor-General'],lead2:['Ho Chi Minh','President'],party:'French colonial administration',party2:'Indochinese Communist Party',mon:200,mp:15000,diff:'Medium'},
+ R:{n:'British Burma',n2:'Burma',st:'British colony',overK:'GB',over:'the United Kingdom',col:'#c76f54',f:'bur',f2:'dob',gov:'colony',gov2:'dem',lead:['Sir Hugh Stephenson','Governor'],lead2:['Ba Maw','Premier'],lt2:'Premier',party:'British colonial administration',party2:'Sinyetha Party',mon:140,mp:10000,diff:'Medium',
+  elec2:{P:[['Sinyetha Party','Ba Maw',45,'money'],['Dobama Asiayone','Thakin Kodaw Hmaing',40,'stab'],['Communist Party of Burma','Thakin Soe',15,'mp']]}},
+ A:{n:'Australia',n2:'Australia',st:'British Dominion (with Papua and New Guinea)',col:'#4a9be0',f:'au',gov:'dem',ind:1,lead:['Joseph Lyons','Prime Minister'],lt2:'Prime Minister',party:'United Australia Party',mon:300,mp:12000,diff:'Easy',
+  elec:{dates:['1937-10-23'],every:3,P:[['United Australia Party','Joseph Lyons',48,'money'],['Australian Labor Party','John Curtin',46,'stab'],['Country Party','Earle Page',6,'mp']]}},
+ V:{n:'Soviet Union',st:'Communist superpower',col:'#99211f',f:'su',gov:'com',ind:1,lead:['Joseph Stalin','General Secretary'],party:'All-Union Communist Party (Bolsheviks)',mon:900,mp:120000,diff:'Easy'},
+ I:{n:'British Raj',n2:'India',st:'British colony',overK:'GB',over:'the United Kingdom',col:'#f2b134',f:'raj',f2:'inc',gov:'colony',gov2:'dem',lead:['Lord Willingdon','Viceroy'],lead2:['Jawaharlal Nehru','Prime Minister'],lt2:'Prime Minister',party:'British colonial administration',party2:'Indian National Congress',mon:500,mp:60000,diff:'Easy',
+  elec:{dates:['1937-02-20'],every:5,hold:1,colony:1,P:[['Indian National Congress','Jawaharlal Nehru',55,'stab'],['All-India Muslim League','Muhammad Ali Jinnah',25,'mp'],['Unionist Party','Sikandar Hayat Khan',20,'money']]}},
+ N:{n:'Nepal',st:'Independent kingdom (Rana rule)',col:'#5b4bb0',f:'np',gov:'mon',ind:1,lead:['Juddha Shumsher Rana','Prime Minister'],party:'Rana dynasty',mon:80,mp:8000,diff:'Hard'},
+ H:{n:'Bhutan',st:'Independent kingdom',col:'#f07b26',f:'bt',gov:'mon',ind:1,lead:['Jigme Wangchuck','King'],party:'Wangchuck dynasty',mon:50,mp:3000,diff:'Very hard'},
+ E:{n:'Iran (Persia)',st:'Independent empire',col:'#56a8a0',f:'ir',gov:'mon',ind:1,lead:['Reza Shah Pahlavi','Shah'],party:'Pahlavi dynasty',mon:250,mp:25000,diff:'Medium'},
+ Z:{n:'Iraq',st:'Independent kingdom',col:'#8a6440',f:'iq',gov:'mon',ind:1,lead:['Yasin al-Hashimi','Prime Minister'],party:'Hashemite monarchy (King Ghazi)',mon:150,mp:10000,diff:'Medium'},
+ Y:{n:'Turkey',st:'Independent republic',col:'#8fb5d6',f:'tr',gov:'auth',ind:1,lead:['Mustafa Kemal Atatürk','President'],party:"Republican People's Party",mon:300,mp:35000,diff:'Medium'},
+ L:{n:'French Syria',n2:'Syria',st:'French mandate (Syria and Lebanon)',overK:'FR',over:'France',col:'#a47cc2',f:'sy',f2:'sy',gov:'colony',gov2:'dem',lead:['Damien de Martel','High Commissioner'],lead2:['Hashim al-Atassi','President'],lt2:'President',party:'French mandate administration',party2:'National Bloc',mon:120,mp:8000,diff:'Hard',
+  elec:{dates:['1936-11-30'],every:4,hold:1,colony:1,P:[['National Bloc','Hashim al-Atassi',65,'stab'],['Syrian Social Nationalist Party','Antoun Saadeh',20,'mp'],['Independents','Muhammad Ali al-Abid',15,'money']]}},
+ W:{n:'British Palestine',n2:'Palestine',st:'British mandate (with Transjordan)',overK:'GB',over:'the United Kingdom',col:'#d7c07a',f:'pal',f2:'arab',gov:'colony',gov2:'dem',lead:['Sir Arthur Wauchope','High Commissioner'],lead2:['Provisional Council','Head of government'],lt2:'Prime Minister',party:'British mandate administration',party2:'Provisional government',mon:100,mp:6000,diff:'Hard',
+  elec2:{P:[['Arab Higher Committee','Amin al-Husseini',40,'stab'],['Mapai','David Ben-Gurion',35,'money'],['National Defence Party','Ragheb al-Nashashibi',25,'mp']]}},
+ SA:{n:'Saudi Arabia',st:'Independent kingdom',col:'#2f8a3f',f:'sa',gov:'mon',ind:1,lead:['Ibn Saud','King'],party:'House of Saud',mon:120,mp:15000,diff:'Medium'},
+ YE:{n:'Yemen',st:'Independent kingdom (Mutawakkilite)',col:'#7d1f4d',f:'ye',gov:'mon',ind:1,lead:['Imam Yahya','King'],party:'Mutawakkilite Imamate',mon:60,mp:8000,diff:'Hard'},
+ OM:{n:'Muscat and Oman',st:'Independent sultanate',col:'#c84b4b',f:'om',gov:'mon',ind:1,lead:['Sultan Said bin Taimur','Sultan'],party:'Al Said dynasty',mon:60,mp:3000,diff:'Very hard'},
+ TS:{n:'Trucial States',n2:'United Arab Emirates',st:'British protectorate',overK:'GB',over:'the United Kingdom',col:'#e67fa0',f:'ts',f2:'uae',gov:'colony',gov2:'mon',lead:['Sheikh Shakhbut bin Sultan','Ruler of Abu Dhabi'],lead2:['Sheikh Shakhbut bin Sultan','President'],party:'Trucial sheikhdoms',party2:'Federation of Emirates',mon:50,mp:2000,diff:'Very hard'},
+ QA:{n:'Qatar',st:'British protectorate',overK:'GB',over:'the United Kingdom',col:'#6b3a2a',f:'qa',f2:'qa',gov:'colony',gov2:'mon',lead:['Sheikh Abdullah bin Jassim','Emir'],lead2:['Sheikh Abdullah bin Jassim','Emir'],party:'House of Thani',party2:'House of Thani',mon:50,mp:1500,diff:'Very hard'},
+ GB:{n:'United Kingdom',st:'Great power and empire',col:'#c8475f',f:'gb',gov:'dem',ind:1,lead:['Stanley Baldwin','Prime Minister'],lt2:'Prime Minister',party:'Conservative Party',mon:900,mp:50000,diff:'Easy',
+  elec:{dates:['1940-11-14'],every:5,P:[['Conservative Party','Stanley Baldwin',55,'money'],['Labour Party','Clement Attlee',38,'stab'],['Liberal Party','Archibald Sinclair',7,'mp']]}},
+ IE:{n:'Ireland',st:'Irish Free State',col:'#3e9b5f',f:'ie',gov:'dem',ind:1,lead:['Éamon de Valera','President of the Executive Council'],lt2:'Head of government',party:'Fianna Fáil',mon:80,mp:6000,diff:'Hard',
+  elec:{dates:['1937-07-01','1938-06-17'],every:5,P:[['Fianna Fáil','Éamon de Valera',50,'stab'],['Fine Gael','W. T. Cosgrave',35,'money'],['Labour Party','William Norton',15,'mp']]}},
+ FR:{n:'France',st:'Great power and empire',col:'#3d5fb8',f:'fr',gov:'dem',ind:1,lead:['Albert Sarraut','Prime Minister'],lt2:'Prime Minister',party:'Radical Party',mon:800,mp:60000,diff:'Easy',
+  elec:{dates:['1936-04-26'],every:4,P:[['Popular Front','Léon Blum',52,'stab'],['Republican Federation','Louis Marin',30,'money'],['Radical Party','Édouard Daladier',18,'mp']]}},
+ ES:{n:'Spanish Republic',st:'Republic on the brink of civil war',col:'#e0b23a',f:'es2',gov:'dem',ind:1,lead:['Manuel Portela Valladares','Prime Minister'],lt2:'Prime Minister',party:'Centre Party',mon:250,mp:30000,diff:'Hard',
+  elec:{dates:['1936-02-16'],every:4,P:[['Popular Front','Manuel Azaña',48,'stab'],['National Front','José María Gil-Robles',46,'money'],['Centre Party','Manuel Portela Valladares',6,'mp']]}},
+ PT:{n:'Portugal',st:'Estado Novo',col:'#2e7d4f',f:'pt',gov:'auth',ind:1,lead:['António de Oliveira Salazar','Prime Minister'],party:'National Union',mon:150,mp:12000,diff:'Medium'},
+ BE:{n:'Belgium',st:'Kingdom',col:'#e4c64a',f:'be',gov:'dem',ind:1,lead:['Paul van Zeeland','Prime Minister'],lt2:'Prime Minister',party:'Catholic Party',mon:250,mp:12000,diff:'Medium',
+  elec:{dates:['1936-05-24'],every:4,P:[['Catholic Party','Paul van Zeeland',40,'money'],['Belgian Labour Party','Émile Vandervelde',38,'stab'],['Rexist Party','Léon Degrelle',12,'mp'],['Liberal Party','Paul Hymans',10,'money']]}},
+ NL:{n:'Netherlands',st:'Kingdom and empire',col:'#e8822f',f:'nl',gov:'dem',ind:1,lead:['Hendrikus Colijn','Prime Minister'],lt2:'Prime Minister',party:'Anti-Revolutionary Party',mon:400,mp:12000,diff:'Medium',
+  elec:{dates:['1937-05-26'],every:4,P:[['Anti-Revolutionary Party','Hendrikus Colijn',45,'money'],['Social Democratic Workers Party','Koos Vorrink',42,'stab'],['National Socialist Movement','Anton Mussert',13,'mp']]}},
+ LU:{n:'Luxembourg',st:'Grand duchy',col:'#7fb0d8',f:'lu',gov:'mon',ind:1,lead:['Joseph Bech','Prime Minister'],party:'Party of the Right',mon:60,mp:1000,diff:'Very hard'},
+ CH:{n:'Switzerland',st:'Neutral confederation',col:'#b84141',f:'ch',gov:'dem',ind:1,lead:['Albert Meyer','President of the Confederation'],party:'Free Democratic Party',mon:250,mp:8000,diff:'Medium',
+  elec:{dates:['1939-10-29'],every:4,keep:1,P:[['Free Democratic Party','',40,'money'],['Social Democratic Party','',35,'stab'],['Catholic Conservative Party','',25,'mp']]}},
+ DE:{n:'Germany',st:'Great power',col:'#5a5f66',f:'de',gov:'fas',ind:1,lead:['Adolf Hitler','Führer'],party:'National Socialist Party',mon:900,mp:80000,diff:'Easy'},
+ AT:{n:'Austria',st:'Federal State',col:'#d26b6b',f:'at',gov:'auth',ind:1,lead:['Kurt Schuschnigg','Chancellor'],party:'Fatherland Front',mon:150,mp:8000,diff:'Hard'},
+ CS:{n:'Czechoslovakia',st:'Republic',col:'#5ba4b5',f:'cs',gov:'dem',ind:1,lead:['Edvard Beneš','President'],party:'Republican Party of Farmers and Peasants',mon:250,mp:20000,diff:'Medium',
+  elec:{dates:['1940-05-19'],every:5,keep:1,P:[['Republican Party of Farmers and Peasants','Milan Hodža',40,'money'],['Sudeten German Party','Konrad Henlein',30,'mp'],['Czechoslovak Social Democratic Party','Antonín Hampl',30,'stab']]}},
+ PL:{n:'Poland',st:'Republic (Sanacja)',col:'#c45a7a',f:'pl',gov:'auth',ind:1,lead:['Ignacy Mościcki','President'],party:'Sanacja',mon:300,mp:40000,diff:'Medium'},
+ HU:{n:'Hungary',st:'Kingdom (regency)',col:'#8fa36b',f:'hu',gov:'auth',ind:1,lead:['Miklós Horthy','Regent'],party:'Party of National Unity',mon:150,mp:12000,diff:'Medium'},
+ IT:{n:'Italy',st:'Great power',col:'#4f9a5a',f:'it',gov:'fas',ind:1,lead:['Benito Mussolini','Duce'],party:'National Fascist Party',mon:600,mp:60000,diff:'Easy'},
+ YU:{n:'Yugoslavia',st:'Kingdom (regency)',col:'#6b77c9',f:'yu',gov:'mon',ind:1,lead:['Prince Paul','Prince Regent'],party:'Yugoslav Radical Union',mon:200,mp:25000,diff:'Medium'},
+ AL:{n:'Albania',st:'Kingdom',col:'#a83232',f:'al',gov:'mon',ind:1,lead:['Zog I','King'],party:'Royal Government',mon:40,mp:3000,diff:'Very hard'},
+ GR:{n:'Greece',st:'Kingdom',col:'#5d9ad9',f:'gr',gov:'dem',ind:1,lead:['Konstantinos Demertzis','Prime Minister'],party:'Caretaker government',mon:150,mp:15000,diff:'Medium',
+  elec:{dates:['1936-01-26'],every:4,keep:1,P:[["People's Party",'Konstantinos Tsaldaris',46,'money'],['Liberal Party','Themistoklis Sofoulis',46,'stab'],['Communist Party of Greece','Nikos Zachariadis',8,'mp']]}},
+ BG:{n:'Bulgaria',st:'Tsardom',col:'#6aa86a',f:'bg',gov:'mon',ind:1,lead:['Boris III','Tsar'],party:'Royal Government',mon:120,mp:12000,diff:'Medium'},
+ RO:{n:'Romania',st:'Kingdom',col:'#d9c95a',f:'ro',gov:'dem',ind:1,lead:['Gheorghe Tătărescu','Prime Minister'],lt2:'Prime Minister',party:'National Liberal Party',mon:250,mp:25000,diff:'Medium',
+  elec:{dates:['1937-12-20'],every:4,P:[['National Liberal Party','Gheorghe Tătărescu',40,'money'],["National Peasants' Party",'Iuliu Maniu',35,'stab'],['Iron Guard','Corneliu Zelea Codreanu',25,'mp']]}},
+ DK:{n:'Denmark',st:'Kingdom (with Iceland)',col:'#b8564f',f:'dk',gov:'dem',ind:1,lead:['Thorvald Stauning','Prime Minister'],lt2:'Prime Minister',party:'Social Democrats',mon:150,mp:6000,diff:'Hard',
+  elec:{dates:['1939-04-03'],every:4,P:[['Social Democrats','Thorvald Stauning',50,'stab'],["Conservative People's Party",'John Christmas Møller',30,'money'],['Venstre','',20,'mp']]}},
+ NO:{n:'Norway',st:'Kingdom',col:'#8a4a4a',f:'no',gov:'dem',ind:1,lead:['Johan Nygaardsvold','Prime Minister'],lt2:'Prime Minister',party:'Labour Party',mon:120,mp:5000,diff:'Hard',
+  elec:{dates:['1936-10-19'],every:3,P:[['Labour Party','Johan Nygaardsvold',50,'stab'],['Conservative Party','C. J. Hambro',45,'money'],['Nasjonal Samling','Vidkun Quisling',5,'mp']]}},
+ SE:{n:'Sweden',st:'Neutral kingdom',col:'#4a7fc1',f:'se',gov:'dem',ind:1,lead:['Per Albin Hansson','Prime Minister'],lt2:'Prime Minister',party:'Social Democrats',mon:250,mp:10000,diff:'Medium',
+  elec:{dates:['1936-09-20'],every:4,P:[['Social Democrats','Per Albin Hansson',48,'stab'],['General Electoral League','Gösta Bagge',32,'money'],["Farmers' League",'Axel Pehrsson-Bramstorp',20,'mp']]}},
+ FI:{n:'Finland',st:'Republic',col:'#c9d8e8',f:'fi',gov:'dem',ind:1,lead:['Pehr Evind Svinhufvud','President'],party:'National Coalition Party',mon:120,mp:8000,diff:'Hard',
+  elec:{dates:['1936-07-01'],every:3,keep:1,P:[['Social Democratic Party','Väinö Tanner',40,'stab'],['Agrarian League','Kyösti Kallio',30,'mp'],['National Coalition Party','J. K. Paasikivi',20,'money'],['Patriotic People’s Movement','Vilho Annala',10,'mp']]}},
+ EE:{n:'Estonia',st:'Republic',col:'#4e86b8',f:'ee',gov:'auth',ind:1,lead:['Konstantin Päts','State Elder'],party:'Patriotic League',mon:50,mp:2500,diff:'Very hard'},
+ LV:{n:'Latvia',st:'Republic',col:'#9e5b63',f:'lv',gov:'auth',ind:1,lead:['Kārlis Ulmanis','Prime Minister'],party:'Farmers’ Union',mon:50,mp:3000,diff:'Very hard'},
+ LT:{n:'Lithuania',st:'Republic',col:'#c9a83a',f:'lt',gov:'auth',ind:1,lead:['Antanas Smetona','President'],party:'Lithuanian Nationalist Union',mon:50,mp:3500,diff:'Very hard'},
+ AF:{n:'Afghanistan',st:'Independent kingdom',col:'#7a6a4a',f:'af',gov:'mon',ind:1,lead:['Mohammed Zahir Shah','King'],party:'Royal Government',mon:60,mp:10000,diff:'Hard'},
+ MN:{n:'Mongolia',n2:'Mongolia',st:'Soviet satellite',over:'the Soviet Union',overK:'V',col:'#c46a4a',f:'mn',f2:'mn',gov:'com',gov2:'com',lead:['Peljidiin Genden','Prime Minister'],lead2:['Khorloogiin Choibalsan','Prime Minister'],party:"Mongolian People's Revolutionary Party",party2:"Mongolian People's Revolutionary Party",mon:40,mp:5000,diff:'Very hard'},
+ TB:{n:'Tibet',st:'Independent (de facto)',col:'#b58a4a',f:'tb',gov:'mon',ind:1,lead:['Reting Rinpoche','Regent'],party:'Ganden Phodrang',mon:30,mp:4000,diff:'Very hard'},
+ XJ:{n:'Xinjiang',n2:'Xinjiang',st:'Soviet-backed warlord state',over:'the Soviet Union',overK:'V',col:'#9a7f5a',f:'roc',f2:'roc',gov:'auth',gov2:'auth',lead:['Sheng Shicai','Governor'],lead2:['Sheng Shicai','Governor'],party:'Xinjiang provincial government',party2:'Xinjiang provincial government',mon:60,mp:6000,diff:'Hard'},
+ EG:{n:'Egypt',st:'Kingdom (British influence)',col:'#c9a86a',f:'eg',gov:'dem',ind:1,lead:['Fuad I','King'],party:'Wafd Party',mon:200,mp:15000,diff:'Medium',
+  elec:{dates:['1936-05-02'],every:4,keep:1,P:[['Wafd Party','Mustafa el-Nahhas',70,'stab'],['Liberal Constitutional Party','Muhammad Mahmoud Pasha',30,'money']]}},
+ KW:{n:'Kuwait',n2:'Kuwait',st:'British protectorate',over:'the United Kingdom',overK:'GB',col:'#7a4a6a',f:'kw',f2:'kw',gov:'colony',gov2:'mon',lead:['Sheikh Ahmad Al-Jaber Al-Sabah','Emir'],lead2:['Sheikh Ahmad Al-Jaber Al-Sabah','Emir'],party:'House of Sabah',party2:'House of Sabah',mon:40,mp:1000,diff:'Very hard'}};
+const AGGR={J:1,V:.3,C:.5,Q:.4,Y:.25,E:.5,SA:.6,S:.5,A:.3,I:.3,DE:1,IT:.8,GB:.12,FR:.12,CH:0,SE:0,IE:.05,PT:.1,HU:.5,BG:.4,PL:.3};
+const EMP={'the United Kingdom':'#c8475f','France':'#3d5fb8','the Netherlands':'#e8822f','the United States':'#5a8fd6','the Soviet Union':'#99211f'};
+const GROUPS=[['Great powers',['GB','FR','DE','IT','V','J']],['Western Europe',['IE','ES','PT','BE','NL','LU','CH']],['Central and Eastern Europe',['AT','CS','PL','HU','YU','AL','GR','BG','RO']],['Northern Europe',['DK','NO','SE','FI','EE','LV','LT']],['East Asia',['C','Q','U','K','T','MN','TB','XJ']],['South-East Asia',['S','M','G','B','D','P','F','R']],['South and Central Asia',['I','N','H','AF']],['Middle East and Egypt',['Y','E','Z','L','W','SA','YE','OM','TS','QA','KW','EG']],['Oceania',['A']]];
+const COMMIES=/Communist/;
+// name, owner, lon, lat, level, capital
+const CITY=[['Tokyo','J',139.69,35.69,5,1],['Osaka','J',135.5,34.69,4],['Nagoya','J',136.9,35.18,3],['Fukuoka','J',130.4,33.59,3],['Hiroshima','J',132.46,34.39,3],['Sendai','J',140.87,38.27,2],['Sapporo','J',141.35,43.06,2],['Niigata','J',139.02,37.9,1],['Kagoshima','J',130.56,31.6,1],['Kanazawa','J',136.65,36.56,1],['Aomori','J',140.74,40.82,1],['Kochi','J',133.53,33.56,1],['Dairen','J',121.6,38.91,3],
+['Hsinking','U',125.32,43.88,3,1],['Mukden','U',123.43,41.8,3],['Harbin','U',126.53,45.8,3],['Qiqihar','U',123.92,47.35,1],['Mudanjiang','U',129.6,44.58,1],['Jinzhou','U',121.13,41.1,2],['Chengde','U',117.96,40.95,1],['Hailar','U',119.76,49.21,1],['Heihe','U',127.5,50.25,1],
+['Seoul','K',126.98,37.57,3,1],['Busan','K',129.07,35.18,2],['Pyongyang','K',125.75,39.03,2],['Hamhung','K',127.54,39.92,1],['Chongjin','K',129.78,41.79,1],['Sinuiju','K',124.4,40.1,1],['Gwangju','K',126.85,35.16,1],['Daegu','K',128.6,35.87,1],
+['Taipei','T',121.56,25.04,3,1],['Taichung','T',120.68,24.14,2],['Tainan','T',120.2,22.99,2],['Kaohsiung','T',120.3,22.62,2],['Hualien','T',121.6,23.98,1],
+['Nanking','C',118.8,32.06,4,1],['Shanghai','C',121.47,31.23,5],['Peiping','C',116.4,39.9,4],['Tientsin','C',117.2,39.13,3],['Tsingtao','C',120.38,36.07,3],['Jinan','C',117.0,36.67,2],['Taiyuan','C',112.55,37.87,2],['Zhengzhou','C',113.65,34.76,2],['Hankow','C',114.3,30.59,4],['Changsha','C',112.94,28.23,2],['Nanchang','C',115.89,28.68,2],['Hangchow','C',120.15,30.27,3],['Foochow','C',119.3,26.08,2],['Amoy','C',118.09,24.48,2],['Canton','C',113.26,23.13,4],['Nanning','C',108.37,22.82,1],['Kweilin','C',110.29,25.27,1],['Kweiyang','C',106.71,26.6,1],['Kunming','C',102.83,24.88,2],['Chungking','C',106.55,29.56,3],['Chengtu','C',104.07,30.67,3],['Sian','C',108.94,34.34,2],['Lanchow','C',103.83,36.06,1],['Kalgan','C',114.88,40.82,1],['Kweisui','C',111.67,40.82,1],['Paotow','C',109.84,40.66,1],['Xining','C',101.78,36.62,1],['Yinchuan','C',106.23,38.49,1],['Haikou','C',110.35,20.02,1],['Kangding','C',101.96,30.05,1],
+["Yan'an",'Q',109.49,36.6,2,1],['Qingyang','Q',107.64,35.71,1],['Suide','Q',110.26,37.5,1],
+['Bangkok','S',100.5,13.75,4,1],['Chiang Mai','S',98.98,18.79,2],['Phitsanulok','S',100.26,16.82,1],['Nakhon Sawan','S',100.12,15.7,1],['Udon Thani','S',102.8,17.4,1],['Korat','S',102.1,14.97,2],['Ubon','S',104.85,15.25,1],['Chanthaburi','S',102.1,12.65,1],['Hua Hin','S',99.75,12.6,1],['Chumphon','S',99.1,10.5,1],['Surat Thani','S',99.33,9.14,1],['Phuket','S',98.39,7.88,1],['Songkhla','S',100.6,7.2,2],
+['Rangoon','R',96.16,16.8,3,1],['Mandalay','R',96.08,21.97,3],['Moulmein','R',97.63,16.49,2],['Akyab','R',92.9,20.15,1],['Myitkyina','R',97.39,25.38,1],['Lashio','R',97.75,22.93,1],['Toungoo','R',96.43,18.94,1],['Tavoy','R',98.2,14.08,1],['Mergui','R',98.6,12.44,1],['Bassein','R',94.73,16.78,1],['Taunggyi','R',97.04,20.78,1],
+['Hanoi','F',105.85,21.03,4,1],['Haiphong','F',106.68,20.86,2],['Hue','F',107.59,16.46,2],['Tourane','F',108.2,16.05,1],['Saigon','F',106.7,10.78,4],['Nha Trang','F',109.19,12.24,1],['Dalat','F',108.44,11.94,1],['Phnom Penh','F',104.92,11.56,2],['Battambang','F',103.2,13.1,1],['Vientiane','F',102.6,17.97,1],['Luang Prabang','F',102.13,19.89,1],['Savannakhet','F',104.75,16.55,1],['Vinh','F',105.67,18.67,1],['Lang Son','F',106.76,21.85,1],
+['Alor Setar','M',100.37,6.12,1],['George Town','M',100.33,5.41,2],['Ipoh','M',101.08,4.6,2],['Kota Bharu','M',102.24,6.13,1],['Kuala Terengganu','M',103.13,5.33,1],['Kuantan','M',103.33,3.81,1],['Kuala Lumpur','M',101.69,3.14,4,1],['Malacca','M',102.25,2.19,2],['Johor Bahru','M',103.76,1.49,2],['Kuching','M',110.35,1.55,2],['Sibu','M',111.82,2.29,1],['Miri','M',113.99,4.4,1],['Jesselton','M',116.07,5.98,1],['Sandakan','M',118.07,5.84,1],
+['Singapore','G',103.83,1.33,4,1],['Brunei Town','B',114.94,4.89,2,1],
+['Batavia','D',106.85,-6.2,4,1],['Bandoeng','D',107.6,-6.9,2],['Semarang','D',110.42,-6.99,2],['Soerabaja','D',112.75,-7.25,3],['Kutaraja','D',95.32,5.55,1],['Medan','D',98.67,3.59,2],['Pekanbaru','D',101.45,0.51,1],['Padang','D',100.35,-0.95,1],['Djambi','D',103.61,-1.61,1],['Bengkulu','D',102.26,-3.8,1],['Palembang','D',104.75,-2.99,2],['Telukbetung','D',105.26,-5.45,1],['Pontianak','D',109.34,-0.03,1],['Sampit','D',112.95,-2.53,1],['Bandjermasin','D',114.59,-3.32,1],['Balikpapan','D',116.83,-1.27,1],['Tarakan','D',117.58,3.3,1],['Makassar','D',119.42,-5.14,2],['Palu','D',119.87,-0.9,1],['Kendari','D',122.5,-3.97,1],['Menado','D',124.84,1.47,1],['Ternate','D',127.38,0.79,1],['Ambon','D',128.18,-3.69,1],['Denpasar','D',115.22,-8.65,1],['Mataram','D',116.12,-8.58,1],['Bima','D',118.72,-8.46,1],['Ende','D',121.66,-8.84,1],['Koepang','D',123.6,-10.17,1],['Manokwari','D',134.08,-0.86,1],['Hollandia','D',140.7,-2.53,1],['Merauke','D',140.4,-8.5,1],
+['Manila','P',120.98,14.6,4,1],['Baguio','P',120.6,16.4,2],['Laoag','P',120.59,18.2,1],['Tuguegarao','P',121.73,17.61,1],['Lucena','P',121.6,13.94,1],['Legazpi','P',123.74,13.14,1],['Puerto Princesa','P',118.74,9.74,1],['Iloilo','P',122.56,10.72,2],['Cebu','P',123.89,10.32,3],['Tacloban','P',125.0,11.24,1],['Cagayan de Oro','P',124.65,8.48,1],['Zamboanga','P',122.07,6.92,1],['Davao','P',125.61,7.07,2],['Jolo','P',121.0,6.05,1],
+['Canberra','A',149.13,-35.28,2,1],['Sydney','A',151.21,-33.87,5],['Melbourne','A',144.96,-37.81,5],['Brisbane','A',153.03,-27.47,3],['Adelaide','A',138.6,-34.93,3],['Perth','A',115.86,-31.95,3],['Hobart','A',147.33,-42.88,2],['Darwin','A',130.84,-12.46,1],['Townsville','A',146.82,-19.26,1],['Cairns','A',145.77,-16.92,1],['Rockhampton','A',150.51,-23.38,1],['Alice Springs','A',133.88,-23.7,1],['Broome','A',122.24,-17.96,1],['Port Hedland','A',118.6,-20.31,1],['Kalgoorlie','A',121.47,-30.75,1],['Mount Isa','A',139.49,-20.73,1],['Port Augusta','A',137.77,-32.49,1],['Geraldton','A',114.61,-28.77,1],['Albany','A',117.88,-35.02,1],['Esperance','A',121.89,-33.86,1],['Ceduna','A',133.67,-32.13,1],['Port Moresby','A',147.18,-9.44,1],['Rabaul','A',152.17,-4.2,2],['Lae','A',146.99,-6.73,1],['Wewak','A',143.63,-3.55,1],
+['Moscow','V',37.62,55.76,5,1],['Leningrad','V',30.32,59.94,5],['Kiev','V',30.52,50.45,4],['Minsk','V',27.57,53.9,3],['Kharkov','V',36.23,49.99,3],['Odessa','V',30.73,46.48,3],['Rostov','V',39.7,47.24,2],['Voronezh','V',39.2,51.67,2],['Stalingrad','V',44.5,48.7,3],['Gorky','V',44.0,56.3,3],['Kazan','V',49.1,55.8,3],['Kuibyshev','V',50.1,53.2,2],['Astrakhan','V',48.04,46.35,1],['Tiflis','V',44.79,41.72,2],['Baku','V',49.87,40.41,3],['Yerevan','V',44.5,40.18,1],['Orenburg','V',55.1,51.77,1],['Sverdlovsk','V',60.6,56.84,3],['Aktyubinsk','V',57.2,50.28,1],['Ashkhabad','V',58.38,37.95,1],['Samarkand','V',66.96,39.65,1],['Tashkent','V',69.24,41.3,3],['Frunze','V',74.6,42.87,1],['Alma-Ata','V',76.95,43.24,2],['Karaganda','V',73.1,49.8,1],['Omsk','V',73.37,54.98,2],['Semipalatinsk','V',80.25,50.41,1],['Novosibirsk','V',82.92,55.03,3],['Krasnoyarsk','V',92.87,56.01,2],['Irkutsk','V',104.3,52.29,2],['Ulan-Ude','V',107.6,51.83,1],['Chita','V',113.5,52.03,1],['Blagoveshchensk','V',127.53,50.27,1],['Khabarovsk','V',135.07,48.48,2],['Vladivostok','V',131.88,43.12,3],['Toyohara','J',142.73,46.96,1],
+['New Delhi','I',77.21,28.61,4,1],['Bombay','I',72.88,19.08,5],['Calcutta','I',88.36,22.57,5],['Madras','I',80.27,13.08,4],['Karachi','I',67.0,24.86,3],['Lahore','I',74.34,31.55,3],['Peshawar','I',71.58,34.01,2],['Quetta','I',66.99,30.18,1],['Srinagar','I',74.8,34.08,1],['Hyderabad','I',78.49,17.39,3],['Bangalore','I',77.59,12.97,2],['Cochin','I',76.27,9.93,1],['Ahmedabad','I',72.57,23.02,2],['Jaipur','I',75.79,26.91,1],['Nagpur','I',79.09,21.15,2],['Lucknow','I',80.95,26.85,2],['Benares','I',83.0,25.32,1],['Patna','I',85.14,25.59,2],['Cuttack','I',85.88,20.46,1],['Dacca','I',90.41,23.81,2],['Chittagong','I',91.83,22.36,1],['Gauhati','I',91.74,26.14,1],
+['Kathmandu','N',85.32,27.72,2,1],['Biratnagar','N',87.28,26.45,1],['Pokhara','N',83.99,28.21,1],['Punakha','H',89.86,27.58,1,1],['Trongsa','H',90.5,27.5,1],
+['Tehran','E',51.39,35.69,4,1],['Tabriz','E',46.29,38.08,3],['Mashhad','E',59.6,36.3,3],['Isfahan','E',51.67,32.65,3],['Shiraz','E',52.53,29.59,2],['Ahvaz','E',48.67,31.32,2],['Bushehr','E',50.84,28.92,1],['Kerman','E',57.08,30.28,1],['Zahedan','E',60.86,29.5,1],['Kermanshah','E',47.07,34.31,1],['Rasht','E',49.58,37.28,1],['Bandar Abbas','E',56.27,27.18,1],
+['Baghdad','Z',44.36,33.31,3,1],['Basra','Z',47.78,30.51,2],['Mosul','Z',43.13,36.34,2],['Kirkuk','Z',44.39,35.47,1],['Rutba','Z',40.28,33.03,1],
+['Ankara','Y',32.86,39.93,3,1],['Istanbul','Y',28.98,41.01,5],['Izmir','Y',27.14,38.42,3],['Bursa','Y',29.06,40.19,2],['Konya','Y',32.48,37.87,1],['Antalya','Y',30.71,36.9,1],['Adana','Y',35.32,37.0,2],['Samsun','Y',36.33,41.29,1],['Trabzon','Y',39.72,41.0,1],['Erzurum','Y',41.27,39.9,1],['Diyarbakir','Y',40.23,37.91,1],
+['Damascus','L',36.29,33.51,3,1],['Beirut','L',35.5,33.89,3],['Aleppo','L',37.16,36.2,3],['Antioch','L',36.16,36.2,1],['Homs','L',36.72,34.73,1],['Latakia','L',35.78,35.52,1],['Deir ez-Zor','L',40.14,35.33,1],
+['Jerusalem','W',35.21,31.77,3,1],['Haifa','W',34.99,32.79,2],['Jaffa','W',34.75,32.05,2],['Gaza','W',34.47,31.5,1],['Amman','W',35.93,31.95,1],["Ma'an",'W',35.73,30.19,1],
+['Riyadh','SA',46.72,24.69,2,1],['Mecca','SA',39.83,21.42,3],['Medina','SA',39.61,24.47,2],['Jeddah','SA',39.17,21.54,2],['Hail','SA',41.69,27.52,1],['Tabuk','SA',36.57,28.38,1],['Abha','SA',42.5,18.22,1],['Hofuf','SA',49.59,25.38,1],['Dhahran','SA',50.1,26.29,1],
+["Sana'a",'YE',44.21,15.35,2,1],['Hodeidah','YE',42.95,14.8,1],['Taiz','YE',44.02,13.58,1],['Muscat','OM',58.41,23.59,2,1],['Sohar','OM',56.75,24.35,1],['Salalah','OM',54.09,17.02,1],
+['Abu Dhabi','TS',54.37,24.45,1,1],['Dubai','TS',55.27,25.2,1],['Ras al-Khaimah','TS',55.94,25.79,1],['Doha','QA',51.53,25.29,1,1],
+['London','GB',-0.13,51.51,5,1],['Birmingham','GB',-1.9,52.48,4],['Manchester','GB',-2.24,53.48,4],['Liverpool','GB',-2.98,53.41,3],['Glasgow','GB',-4.25,55.86,4],['Edinburgh','GB',-3.19,55.95,3],['Newcastle','GB',-1.61,54.98,3],['Bristol','GB',-2.59,51.45,2],['Plymouth','GB',-4.14,50.37,2],['Southampton','GB',-1.4,50.9,2],['Cardiff','GB',-3.18,51.48,2],['Norwich','GB',1.3,52.63,1],['Belfast','GB',-5.93,54.6,2],['Aberdeen','GB',-2.1,57.15,1],['Inverness','GB',-4.22,57.48,1],['Gibraltar','GB',-5.35,36.14,1],['Valletta','GB',14.51,35.9,1],['Nicosia','GB',33.38,35.17,1],['Hong Kong','GB',114.17,22.3,2],['Aden','GB',45.03,12.79,1],['Colombo','GB',79.86,6.93,2],
+['Dublin','IE',-6.26,53.35,3,1],['Cork','IE',-8.47,51.9,2],['Galway','IE',-9.05,53.27,1],
+['Paris','FR',2.35,48.86,5,1],['Lyon','FR',4.84,45.76,4],['Marseille','FR',5.37,43.3,4],['Bordeaux','FR',-0.58,44.84,3],['Toulouse','FR',1.44,43.6,2],['Nantes','FR',-1.55,47.22,2],['Brest','FR',-4.49,48.39,2],['Lille','FR',3.06,50.63,3],['Strasbourg','FR',7.75,48.58,3],['Rouen','FR',1.1,49.44,2],['Dijon','FR',5.04,47.32,1],['Nice','FR',7.27,43.7,2],['Clermont-Ferrand','FR',3.08,45.78,1],['Ajaccio','FR',8.74,41.92,1],['Algiers','FR',3.06,36.75,3],['Oran','FR',-0.64,35.7,2],['Constantine','FR',6.61,36.36,1],['Tunis','FR',10.18,36.81,2],['Casablanca','FR',-7.59,33.57,2],['Rabat','FR',-6.84,34.02,1],
+['Madrid','ES',-3.7,40.42,4,1],['Barcelona','ES',2.17,41.39,4],['Valencia','ES',-0.38,39.47,3],['Seville','ES',-5.98,37.39,3],['Bilbao','ES',-2.93,43.26,2],['Zaragoza','ES',-0.89,41.65,2],['Málaga','ES',-4.42,36.72,2],['Corunna','ES',-8.41,43.36,1],['Valladolid','ES',-4.72,41.65,2],['Salamanca','ES',-5.66,40.97,1],['Burgos','ES',-3.7,42.34,1],['Cartagena','ES',-0.99,37.6,1],['Oviedo','ES',-5.85,43.36,1],['Badajoz','ES',-6.97,38.88,1],['Palma','ES',2.65,39.57,1],['Tetuán','ES',-5.37,35.57,1],
+['Lisbon','PT',-9.14,38.72,3,1],['Porto','PT',-8.61,41.15,2],['Faro','PT',-7.93,37.02,1],['Dili','PT',125.57,-8.56,1],['Macau','PT',113.54,22.2,1],
+['Brussels','BE',4.35,50.85,4,1],['Antwerp','BE',4.4,51.22,3],['Liège','BE',5.57,50.63,2],['Amsterdam','NL',4.9,52.37,4,1],['Rotterdam','NL',4.48,51.92,4],['Groningen','NL',6.57,53.22,1],['Luxembourg','LU',6.13,49.61,1,1],
+['Bern','CH',7.45,46.95,3,1],['Zürich','CH',8.54,47.37,3],['Geneva','CH',6.14,46.2,2],
+['Berlin','DE',13.4,52.52,5,1],['Hamburg','DE',9.99,53.55,5],['Munich','DE',11.58,48.14,4],['Cologne','DE',6.96,50.94,4],['Essen','DE',7.01,51.46,4],['Frankfurt','DE',8.68,50.11,3],['Stuttgart','DE',9.18,48.78,3],['Dresden','DE',13.74,51.05,3],['Leipzig','DE',12.37,51.34,3],['Hanover','DE',9.73,52.37,3],['Bremen','DE',8.8,53.08,3],['Breslau','DE',17.04,51.11,3],['Königsberg','DE',20.5,54.71,3],['Nuremberg','DE',11.08,49.45,2],['Kiel','DE',10.12,54.32,2],['Stettin','DE',14.55,53.43,2],
+['Vienna','AT',16.37,48.21,4,1],['Graz','AT',15.44,47.07,2],['Linz','AT',14.29,48.31,2],['Innsbruck','AT',11.4,47.27,1],['Salzburg','AT',13.04,47.81,1],
+['Prague','CS',14.42,50.08,4,1],['Brno','CS',16.61,49.2,3],['Bratislava','CS',17.11,48.15,2],['Košice','CS',21.26,48.72,1],['Plzeň','CS',13.38,49.75,2],['Reichenberg','CS',15.06,50.77,1],['Karlsbad','CS',12.87,50.23,1],['Ostrava','CS',18.29,49.83,2],['Uzhhorod','CS',22.29,48.62,1],
+['Warsaw','PL',21.01,52.23,4,1],['Kraków','PL',19.94,50.06,3],['Łódź','PL',19.46,51.76,3],['Poznań','PL',16.93,52.41,3],['Lwów','PL',24.03,49.84,3],['Wilno','PL',25.28,54.69,2],['Gdynia','PL',18.53,54.52,2],['Katowice','PL',19.02,50.26,3],['Lublin','PL',22.57,51.25,1],['Białystok','PL',23.16,53.13,1],['Brest-Litovsk','PL',23.69,52.1,1],
+['Budapest','HU',19.04,47.5,4,1],['Debrecen','HU',21.63,47.53,2],['Szeged','HU',20.15,46.25,2],['Pécs','HU',18.23,46.07,1],['Győr','HU',17.63,47.69,1],
+['Rome','IT',12.5,41.9,5,1],['Milan','IT',9.19,45.46,5],['Turin','IT',7.69,45.07,4],['Genoa','IT',8.93,44.41,3],['Venice','IT',12.33,45.44,3],['Bologna','IT',11.34,44.49,3],['Florence','IT',11.26,43.77,3],['Naples','IT',14.27,40.85,4],['Bari','IT',16.87,41.12,2],['Taranto','IT',17.24,40.46,2],['Reggio Calabria','IT',15.65,38.11,1],['Palermo','IT',13.36,38.12,3],['Cagliari','IT',9.11,39.22,1],['Trieste','IT',13.78,45.65,2],['Tripoli','IT',13.19,32.89,2],['Benghazi','IT',20.07,32.12,1],['Tobruk','IT',23.96,32.08,1],['Rhodes','IT',28.22,36.43,1],
+['Belgrade','YU',20.46,44.79,4,1],['Zagreb','YU',15.98,45.81,3],['Ljubljana','YU',14.51,46.06,2],['Sarajevo','YU',18.41,43.86,2],['Split','YU',16.44,43.51,2],['Skopje','YU',21.43,42.0,1],['Niš','YU',21.9,43.32,1],['Novi Sad','YU',19.84,45.27,1],['Podgorica','YU',19.26,42.44,1],
+['Tirana','AL',19.82,41.33,1,1],['Shkodër','AL',19.51,42.07,1],['Vlorë','AL',19.49,40.47,1],
+['Athens','GR',23.73,37.98,4,1],['Thessaloniki','GR',22.94,40.64,3],['Patras','GR',21.73,38.25,1],['Ioannina','GR',20.85,39.67,1],['Larissa','GR',22.42,39.64,1],['Heraklion','GR',25.14,35.34,1],['Alexandroupoli','GR',25.87,40.85,1],
+['Sofia','BG',23.32,42.7,3,1],['Plovdiv','BG',24.75,42.14,2],['Varna','BG',27.91,43.21,2],['Burgas','BG',27.47,42.5,1],['Ruse','BG',25.97,43.85,1],
+['Bucharest','RO',26.1,44.43,4,1],['Cluj','RO',23.6,46.77,2],['Iași','RO',27.6,47.16,2],['Constanța','RO',28.63,44.18,2],['Timișoara','RO',21.23,45.75,2],['Chișinău','RO',28.86,47.01,2],['Cernăuți','RO',25.93,48.29,1],['Brașov','RO',25.6,45.65,1],['Craiova','RO',23.8,44.33,1],
+['Copenhagen','DK',12.57,55.68,4,1],['Aarhus','DK',10.2,56.16,2],['Aalborg','DK',9.92,57.05,1],['Reykjavík','DK',-21.94,64.15,1],
+['Oslo','NO',10.75,59.91,3,1],['Bergen','NO',5.32,60.39,2],['Stavanger','NO',5.73,58.97,1],['Trondheim','NO',10.4,63.43,1],['Narvik','NO',17.43,68.44,1],['Tromsø','NO',18.96,69.65,1],
+['Stockholm','SE',18.07,59.33,4,1],['Gothenburg','SE',11.97,57.71,3],['Malmö','SE',13.0,55.6,2],['Sundsvall','SE',17.31,62.39,1],['Luleå','SE',22.15,65.58,1],['Kiruna','SE',20.22,67.86,1],
+['Helsinki','FI',24.94,60.17,3,1],['Turku','FI',22.27,60.45,2],['Viipuri','FI',28.75,60.71,2],['Tampere','FI',23.76,61.5,1],['Oulu','FI',25.47,65.01,1],['Rovaniemi','FI',25.73,66.5,1],
+['Tallinn','EE',24.75,59.44,2,1],['Tartu','EE',26.73,58.38,1],['Riga','LV',24.11,56.95,3,1],['Daugavpils','LV',26.54,55.87,1],['Liepāja','LV',21.01,56.51,1],['Kaunas','LT',23.9,54.9,2,1],['Klaipėda','LT',21.13,55.71,1],['Šiauliai','LT',23.31,55.93,1],
+['Murmansk','V',33.08,68.97,1],['Arkhangelsk','V',40.52,64.54,1],['Vologda','V',39.89,59.22,1],['Smolensk','V',32.05,54.78,1],['Sevastopol','V',33.52,44.62,2],['Perm','V',56.23,58.01,2],['Tobolsk','V',68.25,58.2,1],['Salekhard','V',66.6,66.53,1],['Norilsk','V',88.2,69.35,1],['Yakutsk','V',129.73,62.03,1],['Okhotsk','V',143.24,59.36,1],['Magadan','V',150.8,59.56,1],['Petropavlovsk','V',158.65,53.04,1],['Anadyr','V',177.5,64.73,1],['Komsomolsk','V',137.0,50.55,1],['Tomsk','V',84.95,56.48,1],
+['Kabul','AF',69.17,34.53,2,1],['Herat','AF',62.2,34.35,1],['Kandahar','AF',65.71,31.61,1],['Mazar-i-Sharif','AF',67.11,36.71,1],
+['Ulaanbaatar','MN',106.9,47.9,2,1],['Choibalsan','MN',114.53,48.07,1],['Khovd','MN',91.64,48.0,1],['Lhasa','TB',91.1,29.65,2,1],['Shigatse','TB',88.88,29.27,1],['Chamdo','TB',97.17,31.14,1],
+['Urumqi','XJ',87.62,43.83,2,1],['Kashgar','XJ',75.99,39.47,1],['Hami','XJ',93.5,42.8,1],['Yining','XJ',81.32,43.91,1],['Khotan','XJ',79.92,37.11,1],
+['Cairo','EG',31.24,30.04,4,1],['Alexandria','EG',29.92,31.2,3],['Port Said','EG',32.3,31.26,2],['Aswan','EG',32.9,24.09,1],['Kuwait','KW',47.98,29.38,1,1],
+['Danzig','X',18.65,54.35]];
+const START={army:{Tokyo:20000,Osaka:8000,Fukuoka:6000,Hiroshima:4000,Sapporo:3000,Dairen:25000,Hsinking:8000,Harbin:6000,Mukden:6000,Seoul:6000,Pyongyang:3000,Taipei:4000,Kaohsiung:2000,Nanking:25000,Shanghai:10000,Peiping:10000,Hankow:10000,Canton:10000,Sian:8000,Chungking:6000,Taiyuan:8000,Jinan:5000,Chengtu:5000,"Yan'an":12000,Qingyang:4000,Bangkok:15000,'Chiang Mai':3000,Korat:3000,Songkhla:3000,'Kuala Lumpur':6000,'Johor Bahru':3000,'Alor Setar':2000,Kuching:2000,Singapore:6000,'Brunei Town':2500,Batavia:14000,Soerabaja:5000,Medan:3000,Makassar:3000,Bandoeng:4000,Pontianak:2000,Ambon:2000,Manila:10000,Cebu:3000,Davao:3000,Hanoi:10000,Saigon:8000,Hue:3000,'Phnom Penh':3000,Vientiane:2000,Rangoon:6000,Mandalay:4000,Myitkyina:2000,Sydney:6000,Melbourne:4000,Brisbane:3000,Perth:2000,Darwin:2000,'Port Moresby':1000,Rabaul:1000,
+  Moscow:40000,Leningrad:15000,Kiev:15000,Minsk:10000,Tiflis:8000,Tashkent:8000,Khabarovsk:20000,Vladivostok:15000,Chita:10000,Novosibirsk:5000,'New Delhi':15000,Peshawar:12000,Lahore:8000,Calcutta:6000,Bombay:6000,Madras:4000,Karachi:4000,Quetta:3000,Kathmandu:4000,Punakha:1500,
+  Tehran:12000,Tabriz:5000,Mashhad:4000,Isfahan:3000,Ahvaz:3000,Baghdad:8000,Mosul:3000,Basra:3000,Ankara:12000,Istanbul:12000,Izmir:6000,Erzurum:6000,Adana:3000,Damascus:6000,Beirut:3000,Aleppo:3000,Jerusalem:4000,Haifa:2000,Amman:2000,
+  Riyadh:10000,Mecca:4000,Hail:3000,"Sana'a":5000,Hodeidah:2000,Muscat:2000,'Abu Dhabi':1000,Dubai:1000,Doha:1000,
+  London:20000,Manchester:6000,Glasgow:5000,Southampton:4000,Gibraltar:2000,Valletta:2000,'Hong Kong':3000,Nicosia:1000,Aden:1000,Colombo:1000,Dublin:5000,
+  Paris:30000,Strasbourg:12000,Lille:8000,Lyon:6000,Nice:6000,Algiers:8000,Tunis:4000,Casablanca:4000,Madrid:15000,Barcelona:8000,Seville:6000,Zaragoza:4000,Tetuán:6000,Lisbon:8000,Porto:3000,
+  Brussels:8000,Antwerp:4000,Amsterdam:6000,Rotterdam:3000,Luxembourg:500,Bern:6000,Zürich:4000,Berlin:30000,Munich:15000,Cologne:12000,Hamburg:10000,Breslau:10000,Königsberg:8000,Dresden:6000,
+  Vienna:10000,Graz:3000,Prague:15000,Brno:8000,Plzeň:6000,Bratislava:4000,Warsaw:20000,Poznań:10000,Kraków:8000,Lwów:8000,Wilno:6000,Budapest:12000,Szeged:4000,
+  Rome:20000,Milan:12000,Turin:8000,Trieste:8000,Naples:6000,Tripoli:8000,Benghazi:4000,Belgrade:15000,Zagreb:6000,Skopje:4000,Tirana:3000,Athens:10000,Thessaloniki:6000,Sofia:10000,Plovdiv:3000,
+  Bucharest:15000,Cluj:5000,Chișinău:5000,Copenhagen:5000,Oslo:4000,Stockholm:8000,Gothenburg:3000,Helsinki:8000,Viipuri:6000,Tallinn:2000,Riga:3000,Kaunas:3000,
+  Smolensk:12000,Sevastopol:5000,Kabul:6000,Kandahar:2000,Ulaanbaatar:4000,Lhasa:3000,Urumqi:5000,Kashgar:2000,Cairo:10000,Alexandria:4000,Kuwait:500},
+ fleet:{Hiroshima:30,Tokyo:25,Shanghai:6,Bangkok:6,'George Town':2,Singapore:8,Soerabaja:10,Manila:3,Saigon:5,Rangoon:2,Sydney:12,Kaohsiung:2,Vladivostok:10,Leningrad:15,Odessa:8,Bombay:4,Istanbul:8,Bushehr:2,Haifa:2,Southampton:40,Glasgow:15,Gibraltar:8,Valletta:12,Singapore:8,'Hong Kong':4,Brest:20,Marseille:15,Kiel:20,Naples:25,Taranto:15,Rotterdam:6,Lisbon:4,Cartagena:6,Gothenburg:6,Athens:4,Alexandria:3},
+ air:{Tokyo:60,Dairen:30,Hsinking:5,Seoul:5,Taipei:5,Nanking:30,Bangkok:15,'Kuala Lumpur':5,Singapore:8,Bandoeng:15,Manila:8,Hanoi:10,Rangoon:5,Sydney:20,Moscow:80,Khabarovsk:40,Kiev:30,'New Delhi':15,Peshawar:10,Tehran:10,Baghdad:5,Ankara:15,Damascus:5,Jerusalem:3,Riyadh:3,London:150,Southampton:40,Paris:120,Strasbourg:40,Berlin:200,Munich:60,Rome:150,Milan:40,Warsaw:40,Prague:40,Madrid:20,Belgrade:20,Bucharest:20,Stockholm:20,Helsinki:10,Cairo:5}};
+const NEUTRAL_LABELS=[['Africa (outside the game)',18,5]];
+const TECH={atk:['Infantry weapons','+10% army attack'],def:['Fortification','+10% defence and city walls'],spd:['Logistics','+15% army speed'],eco:['Industry','+10% money income'],nav:['Naval doctrine','+12% fleet strength'],air:['Aviation','+12% air strength']};
+
+// ---------- build map from geo ----------
+let C=[],CI={},REG=[],LANDMASK=null,LW=0;
+function decRing(s,off,sc){const r=[];let px=off[0],py=off[1];for(let i=0;i<s.length;i+=2){let x=s.charCodeAt(i)-64,y=s.charCodeAt(i+1)-64;x=(x>>1)^(-(x&1));y=(y>>1)^(-(y&1));x+=px;y+=py;px=x;py=y;r.push([x/sc,y/sc])}return r}
+function decode(g){if(!g.UTF8Encoding)return g;const sc=g.UTF8Scale||1024;g.features.forEach(f=>{const G=f.geometry;if(!G||!G.encodeOffsets)return;
+ if(G.type==='Polygon')G.coordinates=G.coordinates.map((r,i)=>typeof r==='string'?decRing(r,G.encodeOffsets[i],sc):r);
+ else if(G.type==='MultiPolygon')G.coordinates=G.coordinates.map((p,i)=>p.map((r,j)=>typeof r==='string'?decRing(r,G.encodeOffsets[i][j],sc):r))});g.UTF8Encoding=false;return g}
+const pip=(x,y,P)=>{let c=false;for(let i=0,j=P.length-1;i<P.length;j=i++){const[a,b]=P[i],[d,e]=P[j];if((b>y)!==(e>y)&&x<(d-a)*(y-b)/(e-b)+a)c=!c}return c};
+const ringD=R=>'M'+R.map(p=>p[0].toFixed(1)+','+p[1].toFixed(1)).join('L')+'Z';
+const bis=(a,b)=>{const nx=b.x-a.x,ny=b.y-a.y,n=Math.hypot(nx,ny)||1,c=(nx*(a.x+b.x)+ny*(a.y+b.y))/2;return p=>(p[0]*nx+p[1]*ny-c)/n};
+function clip(P,f){const o=[];for(let i=0;i<P.length;i++){const p=P[i],q=P[(i+1)%P.length],a=f(p),b=f(q);if(a<=0)o.push(p);if((a<0&&b>0)||(a>0&&b<0)){const t=a/(a-b);o.push([p[0]+(q[0]-p[0])*t,p[1]+(q[1]-p[1])*t])}}return o}
+const isLand=(x,y)=>{const i=(y/2|0)*LW+(x/2|0);return x>=0&&y>=0&&x<MW&&y<MH&&LANDMASK[i]===1};
+function buildMap(geo){
+ decode(geo);
+ geo.features.forEach(f=>{const G=f.geometry;if(!G)return;const polys=G.type==='Polygon'?[G.coordinates]:G.type==='MultiPolygon'?G.coordinates:[];const rings=[];
+  polys.forEach(p=>p.forEach((r,ri)=>{if(!r||r.length<3)return;let mnx=1e9,mxx=-1e9,mny=1e9,mxy=-1e9;r.forEach(([lo,la])=>{mnx=Math.min(mnx,lo);mxx=Math.max(mxx,lo);mny=Math.min(mny,la);mxy=Math.max(mxy,la)});
+   if(mxx<LON0-3||mnx>LON1+3||mxy<LAT2-3||mny>LAT1+4)return;const out=[];let lx=1e9,ly=1e9;
+   r.forEach(([lo,la])=>{const x=X(lo),y=Y(la);if(Math.abs(x-lx)+Math.abs(y-ly)>1.3){out.push([x,y]);lx=x;ly=y}});if(out.length>2)rings.push({R:out,outer:ri===0})}));
+  if(rings.length)REG.push({name:(f.properties&&f.properties.name)||'',rings,d:rings.map(r=>ringD(r.R)).join('')})});
+ const inReg=(x,y,r)=>r.rings.some(q=>q.outer&&pip(x,y,q.R));
+ if(!REG.some(r=>inReg(X(103.83),Y(1.33),r))){const R=[[103.62,1.3],[103.72,1.44],[103.95,1.43],[104.05,1.36],[103.85,1.25],[103.7,1.26]].map(([a,b])=>[X(a),Y(b)]);REG.push({name:'Singapore',rings:[{R,outer:true}],d:ringD(R)})}
+ C=CITY.map((a,i)=>({i,name:a[0],o0:a[1],lon:a[2],lat:a[3],x:X(a[2]),y:Y(a[3]),lv0:a[4]||1,cap:!!a[5],adj:new Map(),nav:new Map(),port:false,reg:-1}));C.forEach(c=>CI[c.name]=c.i);
+ C.forEach(c=>{let r=REG.findIndex(R=>inReg(c.x,c.y,R));if(r<0){let bd=1e18;REG.forEach((R,k)=>R.rings.forEach(q=>q.R.forEach(v=>{const d=(v[0]-c.x)**2+(v[1]-c.y)**2;if(d<bd){bd=d;r=k}})))}c.reg=r});
+ // land mask
+ LW=Math.ceil(MW/2);const LH=Math.ceil(MH/2),cv=document.createElement('canvas');cv.width=LW;cv.height=LH;const cx=cv.getContext('2d');cx.scale(.5,.5);cx.fillStyle='#fff';
+ REG.forEach(r=>cx.fill(new Path2D(r.d),'evenodd'));const id=cx.getImageData(0,0,LW,LH).data;LANDMASK=new Uint8Array(LW*LH);for(let i=0;i<LW*LH;i++)LANDMASK[i]=id[i*4+3]>100?1:0;
+ // cells per region
+ REG.forEach(R=>{const cs=C.filter(c=>c.reg===REG.indexOf(R));R.cells=[];if(!cs.length)return;
+  let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;R.rings.forEach(q=>q.R.forEach(([x,y])=>{x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y)}));
+  cs.forEach(a=>{let g=[[x0-9,y0-9],[x1+9,y0-9],[x1+9,y1+9],[x0-9,y1+9]];cs.forEach(b=>{if(b!==a)g=clip(g,bis(a,b))});if(g.length>2)R.cells.push({c:a.i,d:ringD(g)})})});
+ // land adjacency (global Voronoi, shared edge must cross land)
+ C.forEach(a=>{let g=[[-50,-50],[MW+50,-50],[MW+50,MH+50],[-50,MH+50]];const near=C.filter(b=>b!==a&&Math.abs(b.x-a.x)<420&&Math.abs(b.y-a.y)<420);
+  near.forEach(b=>{g=clip(g,bis(a,b))});
+  near.forEach(b=>{const f=bis(a,b),on=g.filter(p=>Math.abs(f(p))<.05);if(on.length<2)return;const[p,q]=[on[0],on[on.length-1]];let land=0;
+   for(let t=.05;t<1;t+=.1)if(isLand(p[0]+(q[0]-p[0])*t,p[1]+(q[1]-p[1])*t))land++;if(land>=1){a.adj.set(b.i,'l');b.adj.set(a.i,'l')}})});
+ // ports & sea lanes
+ C.forEach(c=>{for(let k=0;k<16&&!c.port;k++){const an=k*Math.PI/8;for(const r of[9,16])if(!isLand(c.x+r*Math.cos(an),c.y+r*Math.sin(an)))c.port=true}});
+ const P=C.filter(c=>c.port);
+ P.forEach((a,ai)=>P.slice(ai+1).forEach(b=>{const d=Math.hypot(a.x-b.x,a.y-b.y);if(d>270)return;let land=0,n=0;for(let t=.12;t<=.88;t+=.04){n++;if(isLand(a.x+(b.x-a.x)*t,a.y+(b.y-a.y)*t))land++}
+  if(land/n<=.12){a.nav.set(b.i,d);b.nav.set(a.i,d);if(d<175&&!a.adj.has(b.i)){a.adj.set(b.i,'s');b.adj.set(a.i,'s')}}}));
+ drawStatic();
+}
+function drawStatic(){REG.forEach(R=>{R.p=new Path2D(R.d);let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;R.rings.forEach(q=>q.R.forEach(([x,y])=>{x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y)}));R.bb=[x0,y0,x1,y1];R.cells.forEach(c=>c.p=new Path2D(c.d))});terrDirty=true}
+let terrDirty=true,citiesDirty=true,viewDirty=true;
+
+// ---------- state ----------
+let S=null,tab='city',sp=0,timer=null,dirty=true,lastTick=0,busy=0,uid=1,lastUI=0;
+const SPD=[3];
+const N=k=>S.n[k],alive=k=>k&&k!=='X'&&S.n[k]&&!S.n[k].dead;
+const col=k=>k==='X'?'#5f5c55':N(k).ccol||(N(k).ind&&N(k).col2)||N(k).col;
+const nm=k=>k==='X'?'Foreign territory':N(k).cname||(N(k).ind&&N(k).n2)||N(k).n;
+const fg=k=>k==='X'?flag('reb'):flag(N(k).cflag||(N(k).ind?N(k).f2||N(k).f:N(k).f));
+const hx=h=>{const n=parseInt(h.slice(1),16);return[n>>16,n>>8&255,n&255]},mix=(a,b,t)=>{const A=hx(a),B=hx(b);return'#'+A.map((v,i)=>Math.round(v+(B[i]-v)*t).toString(16).padStart(2,'0')).join('')};
+const isSub=k=>{const z=N(k);return z&&!z.ind&&z.overK&&alive(z.overK)};
+const mapCol=k=>{if(k==='X')return'#5f5c55';const z=N(k);if(isSub(k))return mix(mapCol(z.overK),'#ffffff',.12+(hash(k)%3)*.05);if(!z.ind&&EMP[z.over])return mix(EMP[z.over],z.col,.3);return col(k)};
+const labelKey=k=>isSub(k)?root(k):k;
+const fmtN=n=>n>=1000?(n/1000).toFixed(n<10000?1:0)+'k':Math.round(n)+'';
+const fmtD=d=>d.toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'});
+const wk=(a,b)=>[a,b].sort().join('|');
+const atWar=(a,b)=>a!==b&&S.wars.has(wk(a,b));
+const root=k=>{const z=N(k);return z&&!z.ind&&z.overK&&alive(z.overK)?z.overK:k};
+const MEMO=new Map(),mm=(key,f)=>{let v=MEMO.get(key);if(v===undefined){v=f();MEMO.set(key,v)}return v};
+const grp=k=>mm('g'+k,()=>{const r=root(k),f=N(r).fac;return Object.keys(S.n).filter(x=>alive(x)&&(root(x)===r||(f&&N(root(x)).fac===f)))});
+const allied=(a,b)=>a!==b&&alive(a)&&alive(b)&&grp(a).includes(b);
+const friendly=(a,b)=>a===b||allied(a,b);
+const owned=k=>mm('o'+k,()=>C.filter(c=>S.c[c.i].o===k)).slice();
+const units=(k,kind)=>S.u.filter(u=>u.o===k&&(!kind||u.k===kind));
+const troops=k=>mm('t'+k,()=>units(k,'army').reduce((s,a)=>s+a.n,0)),ships=k=>mm('s'+k,()=>units(k,'fleet').reduce((s,a)=>s+a.n,0)),planes=k=>mm('p'+k,()=>units(k,'air').reduce((s,a)=>s+a.n,0));
+const capI=k=>{const z=N(k);if(z.capI!=null&&S.c[z.capI].o===k)return z.capI;const b=owned(k).sort((a,b)=>S.c[b.i].lvl-S.c[a.i].lvl)[0];if(b){z.capI=b.i;return b.i}return null};
+const capOf=k=>{const i=capI(k);return i==null?null:C[i]};
+const atkM=k=>(1+.1*N(k).tech.atk)*(N(k).gov==='fas'?1.1:1),defM=k=>1+.1*N(k).tech.def,spdM=k=>1+.15*N(k).tech.spd,navM=k=>1+.12*N(k).tech.nav,airM=k=>1+.12*N(k).tech.air;
+const hpMax=i=>{const o=S.c[i].o;return S.c[i].lvl*500*(alive(o)?1+.2*N(o).tech.def:1)};
+const trade=c=>c.name==='Singapore'?3:c.name==='Brunei Town'||c.name==='Hong Kong'?2:1;
+const wars=k=>mm('w'+k,()=>Object.keys(S.n).filter(o=>alive(o)&&atWar(k,o)));
+const income=k=>{const z=N(k),ci=z.capI;let m=owned(k).reduce((s,c)=>s+(S.c[c.i].blk?0:S.c[c.i].lvl*.15*(c.i===ci?2:1)*trade(c)),0)*(1+.1*z.tech.eco)*(z.ind?1:1.15)*(.5+z.stab/100);
+ if(z.bon==='money')m*=1.1;if(z.law===0)m*=1.1;if(z.law===2)m*=.9;if(z.tradeTill>S.day)m*=1.08;if(z.oil)m*=1.3;if(z.unrestTill>S.day)m*=.75;if(z.gov==='dem')m*=1.05;if(z.gov==='com')m*=.95;return m};
+const warN=k=>mm('W'+k,()=>Math.min(4,new Set(wars(k).map(root)).size));
+const upkeep=k=>{const w=warN(k);return(troops(k)/1000*.01+ships(k)*.015+planes(k)*.005)*(1+.5*w)+.012*w*owned(k).length};
+const mpInc=k=>{const z=N(k);return owned(k).reduce((s,c)=>s+S.c[c.i].lvl*8,0)*(z.ind?1.25:1)*[.6,1,1.6][z.law]*(z.bon==='mp'?1.15:1)*(z.starve?.3:1)*(z.gov==='com'?1.15:z.gov==='fas'?1.1:1)};
+const upCost=i=>Math.round(40*S.c[i].lvl**1.6),techCost=(k,t)=>(N(k).tech[t]+1)*120;
+const garrison=i=>mm('GAR',()=>{const m=new Map();S.u.forEach(u=>{if(u.k==='army'&&u.at!=null&&friendly(u.o,S.c[u.at].o))m.set(u.at,(m.get(u.at)||0)+u.n)});return m}).get(i)||0;
+const cd=(k,key)=>Math.max(0,(N(k).cd[key]||0)-S.day),setCd=(k,key,d)=>N(k).cd[key]=S.day+d;
+const ADS=window.AndroidAds||null;let adCdUntil=0;
+function adBreak(){try{if(ADS)ADS.showInterstitial()}catch(e){}}
+window.onAdReward=ok=>{if(!S||S.over)return;if(ok){const z=N(S.me);z.money+=300;z.pp+=20;adCdUntil=Date.now()+10*60e3;toast('Thanks for watching: +$300 and +20 political power','good');sfx('cap')}else toast('No ad is available right now. Try again in a minute.','bad');renderAll()};
+let toasts=[];function toast(t,c=''){toasts.push({t,c,until:Date.now()+3800});drawHint()}
+function log(t,c=''){S.log.unshift({d:fmtD(S.date),t,c});if(S.log.length>120)S.log.pop()}
+function news(title,body,o={}){S.news.unshift({d:fmtD(S.date),title,body,k:o.k});if(S.news.length>60)S.news.pop();$('#ticker').innerHTML=`<span>${fmtD(S.date).toUpperCase()}</span>${title}`;sfx('news');if(o.big)paper(title,body,o.k,o.choices,o.extra)}
+
+function newGame(me){
+ S={me,day:0,date:new Date(D0),wars:new Set(),just:[],log:[],news:[],u:[],selC:null,selU:null,over:false,chat:{},chatWith:null,unread:new Set(),op:{},facs:{},hist:new Set(),auto:{econ:false,stab:false,def:false},
+  c:C.map(c=>({o:c.o0,lvl:c.lv0,hp:0,sg:false,blk:false})),n:{}};
+ Object.keys(NATD).forEach(k=>{const d=NATD[k];S.n[k]={...d,k,ind:!!d.ind,dead:false,money:d.mon,mp:d.mp,pp:15,stab:d.gov==='colony'?62:66,starve:false,law:1,tech:{atk:0,def:0,spd:0,eco:0,nav:0,air:0},cd:{},fac:null,lead:[...d.lead],party:d.party,
+  indDay:500+Math.random()*1000|0,aggro:300+Math.random()*900|0,civil:false,elecNext:d.elec?dayOf(d.elec.dates[0]):null,elecQ:d.elec?d.elec.dates.slice(1).map(dayOf):[],parties:d.elec?d.elec.P.map(p=>({n:p[0],l:p[1],s:p[2],b:p[3]})):null,
+  gov:d.gov,startCities:CITY.filter(c=>c[1]===k).length,inf:0,n2:d.n2||d.n,capI:CITY.findIndex(c=>c[1]===k&&c[5])}});
+ C.forEach(c=>S.c[c.i].hp=hpMax(c.i));
+ ['army','fleet','air'].forEach(kind=>Object.entries(START[kind]).forEach(([n,v])=>{const i=CI[n];if(i!=null)S.u.push(mk(kind,C[i].o0,v,i))}));
+ Object.keys(S.n).forEach(k=>S.op[k]=0);
+ Object.assign(S.op,{});
+ const rel={J:{C:-60,Q:-50,A:-10,U:40,K:20,T:20},C:{J:-60,Q:-70,U:-50},Q:{C:-70,J:-50},S:{F:-25},F:{S:-25},A:{J:-10},U:{J:50,C:-50},K:{J:-10},T:{J:-5}};
+ Object.keys(S.n).forEach(k=>S.op[k]=(rel[k]&&rel[k][me])||0);
+ S.wars.add(wk('C','Q'));formFac('GB','FR','Allies');
+ log('1 January 1936. The world stands on the edge of war.');
+ const z=N(me);
+ news(`${z.lead[0]} takes command of ${nm(me)}`,z.ind?`${nm(me)} enters 1936 as ${z.st.toLowerCase()}. Strengthen the nation, win elections, build alliances and expand.`:`${nm(me)} is ${z.st.toLowerCase()} of ${z.over}. It cannot wage war until it declares independence.${z.overK?' Breaking from Japan will mean war with Tokyo.':''}`,{k:me});
+ if(me==='C'||me==='Q')news('Civil war rages in China','The Nationalist government and the Communists of the Shaanxi base area remain at war.',{k:me});
+ $('#ov').style.display='none';adBreak();S.selC=capOf(me).i;paintCells();fit();const c=capOf(me);center(c.x,c.y,Math.max(fitZ*4,1.4));setPlay(true);renderAll();
+}
+function mk(k,o,n,i){return{id:uid++,k,o,n,at:i,from:null,to:null,t:0,pt:0,path:[]}}
+function paintCells(now){MEMO.clear();if(now)terrDirty=true;else ownDirty=true;citiesDirty=true}
+
+// ---------- pathfinding ----------
+function dijk(o,s,kind){const n=C.length,dist=new Float64Array(n).fill(Infinity),prev=new Int32Array(n).fill(-1),F=new Set(grp(o)),W=new Set(wars(o));F.add(o);dist[s]=0;const H=[[0,s]];
+ const push=(d,v)=>{H.push([d,v]);let i=H.length-1;while(i>0){const p=(i-1)>>1;if(H[p][0]<=H[i][0])break;[H[p],H[i]]=[H[i],H[p]];i=p}};
+ const pop=()=>{const t=H[0],l=H.pop();if(H.length){H[0]=l;let i=0;for(;;){const a=2*i+1,b=a+1;let m=i;if(a<H.length&&H[a][0]<H[m][0])m=a;if(b<H.length&&H[b][0]<H[m][0])m=b;if(m===i)break;[H[m],H[i]]=[H[i],H[m]];i=m}}return t};
+ while(H.length){const[d,u]=pop();if(d>dist[u])continue;const ou=S.c[u].o;
+  if(kind==='army'){if(u!==s&&!F.has(ou))continue;C[u].adj.forEach((t,v)=>{const ov=S.c[v].o;if(ov==='X'||(!F.has(ov)&&!W.has(ov)))return;const w=Math.hypot(C[u].x-C[v].x,C[u].y-C[v].y)*(t==='s'?1.8:1);if(d+w<dist[v]){dist[v]=d+w;prev[v]=u;push(dist[v],v)}})}
+  else{if(u!==s&&W.has(ou))continue;C[u].nav.forEach((w,v)=>{if(d+w<dist[v]){dist[v]=d+w;prev[v]=u;push(dist[v],v)}})}}
+ return{dist,prev}}
+function route(o,s,t,kind){if(s===t)return[s];const{prev}=dijk(o,s,kind);if(prev[t]<0)return null;const p=[t];while(p[0]!==s)p.unshift(prev[p[0]]);return p}
+function canStop(u,i){const o=S.c[i].o;if(o==='X')return false;if(u.k==='army')return friendly(u.o,o)||atWar(u.o,o);if(u.k==='fleet')return C[i].port&&(friendly(u.o,o)||atWar(u.o,o));return friendly(u.o,o)}
+function order(u,t){
+ if(!canStop(u,t))return u.k==='air'?'Planes can only land in your or allied cities':u.k==='fleet'&&!C[t].port?'That city has no port':atWar(u.o,S.c[t].o)||friendly(u.o,S.c[t].o)?'Cannot go there':`You are not at war with ${nm(S.c[t].o)}`;
+ if(u.at===t)return null;
+ if(u.k==='air'){const s=u.at!=null?u.at:u.to;if(Math.hypot(C[s].x-C[t].x,C[s].y-C[t].y)>620)return'Too far for the planes (max range)';u.from=s;u.to=t;u.t=0;u.pt=0;u.path=[];u.at=null;return null}
+ if(u.at==null&&t===u.from){[u.from,u.to]=[u.to,u.from];u.t=1-u.t;u.pt=u.t;u.path=[];return null}
+ const s=u.at!=null?u.at:u.to,p=route(u.o,s,t,u.k);if(!p)return'No route to that city';
+ if(u.at!=null){if(p.length<2)return null;u.from=p[0];u.to=p[1];u.t=0;u.pt=0;u.path=p.slice(2);u.at=null}else u.path=p.slice(1);return null}
+function split(u,f){const n=Math.round(u.n*f);if(n<1||u.n-n<1||(u.k==='army'&&(n<100||u.n-n<100)))return null;u.n-=n;const b=mk(u.k,u.o,n,u.at);S.u.push(b);return b}
+function merge(u){if(u.at==null)return;const b=S.u.find(x=>x!==u&&x.k===u.k&&x.o===u.o&&x.at===u.at);if(b){b.n+=u.n;S.u=S.u.filter(x=>x!==u);if(S.selU===u.id)S.selU=b.id}}
+function build(k,i,kind,n){MEMO.clear();const z=N(k),cost=kind==='army'?n/1000*15:kind==='fleet'?n*60:n*8,mp=kind==='army'?n:kind==='fleet'?n*300:n*20;
+ if(z.money<cost||z.mp<mp)return false;if(kind==='fleet'&&!C[i].port)return false;if(kind==='air'&&S.c[i].lvl<2)return false;z.money-=cost;z.mp-=mp;const u=mk(kind,k,n,i);S.u.push(u);merge(u);return true}
+
+// ---------- war & diplomacy ----------
+function declare(a,b,quiet,noInf){MEMO.clear();if(!alive(a)||!alive(b)||atWar(a,b)||allied(a,b))return;const A=grp(a),B=grp(b);if(!noInf&&!N(a).rebel){N(a).inf+=12;if(a===S.me&&N(a).inf>=55&&N(a).inf<67)toast('The world is alarmed by your aggression. A coalition may form.','bad')}
+ A.forEach(x=>B.forEach(y=>{if(x!==y)S.wars.add(wk(x,y))}));MEMO.clear();S.just=S.just.filter(j=>!(j.a===a&&j.b===b));
+ if(b===S.me||A.includes(S.me)||B.includes(S.me))S.op[a===S.me?b:a]-=40;
+ const joined=[...A,...B].filter(x=>x!==a&&x!==b);
+ news(`${nm(a).toUpperCase()} DECLARES WAR ON ${nm(b).toUpperCase()}`,`${N(a).lead[0]} has ordered the armies of ${nm(a)} to march.${joined.length?' Allies drawn in: '+joined.map(nm).join(', ')+'.':''}`,{k:a,big:!quiet&&(A.includes(S.me)||B.includes(S.me))});
+ if(B.includes(S.me))toast(`${nm(a)} has declared war on you!`,'bad');sfx('war')}
+function makePeace(a,b){MEMO.clear();const A=grp(a),B=grp(b);A.forEach(x=>B.forEach(y=>S.wars.delete(wk(x,y))));S.wars.delete(wk(a,b));MEMO.clear();sendHome();
+ news(`Peace between ${nm(a)} and ${nm(b)}`,'Guns fall silent along the front. Occupied cities stay with whoever holds them.',{k:a})}
+function sendHome(){S.u.forEach(u=>{if(u.at==null)return;const o=S.c[u.at].o;if(friendly(u.o,o)||atWar(u.o,o))return;const h=owned(u.o).filter(c=>u.k!=='fleet'||c.port).sort((x,y)=>Math.hypot(x.x-C[u.at].x,x.y-C[u.at].y)-Math.hypot(y.x-C[u.at].x,y.y-C[u.at].y))[0];if(h)u.at=h.i;else u.n=0});S.u=S.u.filter(u=>u.n>0)}
+function independence(k,peaceful){MEMO.clear();const z=N(k);if(z.ind)return;const over=z.overK,overN=over&&alive(over)?nm(over):z.over;z.ind=true;z.lead=[...(z.lead2||z.lead)];z.party=z.party2||z.party;z.gov=z.gov2||z.gov;z.stab=Math.min(100,z.stab+10);z.unrestTill=0;
+ if(z.elec2){z.parties=z.elec2.P.map(p=>({n:p[0],l:p[1],s:p[2],b:p[3]}));z.elecNext=S.day+(z.lead[0]==='Provisional Council'?60:365);z.every=4}else if(z.elec&&z.elec.colony&&z.gov==='dem'){z.elecNext=S.day+365;z.every=z.elec.every}
+ news(`${nm(k).toUpperCase()} ${peaceful?'IS GRANTED':'DECLARES'} INDEPENDENCE`,peaceful?`${overN} agrees to let ${nm(k)} go its own way. ${z.lead[0]} leads the new state.`:`${z.lead[0]} proclaims a free ${nm(k)}, defying ${overN}. ${z.party} takes power.`,{k,big:k===S.me||over===S.me});
+ z.origOver=z.over;z.overK=null;z.over=null;MEMO.clear();if(!peaceful){if(over&&alive(over))declare(over,k,false,true);else{const cs=owned(k).filter(c=>c.i!==capI(k)).sort(()=>Math.random()-.5).slice(0,2);if(cs.length){const rk=rebels(k,'Colonial loyalist');cs.forEach(c=>S.u.push(mk('army',rk,2500+owned(k).length*150|0,c.i)));news(`Loyalist uprising in ${nm(k)}`,`Forces loyal to ${overN} take up arms against independence.`,{k})}}}
+ paintCells()}
+function requestInd(k){const z=N(k);if(z.ind)return;z.pp-=40;setCd(k,'req',180);const over=z.overK&&alive(z.overK)?z.overK:null;
+ const deny=()=>{z.unrestTill=S.day+240;z.stab=Math.max(0,z.stab-10);const rk=rebels(k,'Independence radical'),cs=owned(k).filter(c=>c.i!==capI(k));if(cs.length)S.u.push(mk('army',rk,1000+owned(k).length*60|0,cs[Math.random()*cs.length|0].i));
+  news(`${(over?nm(over):z.over).replace(/^the /,'').toUpperCase()} REFUSES ${nm(k).toUpperCase()} INDEPENDENCE`,`Strikes and riots spread: trade collapses (income −25% for 8 months) and radicals take up arms. ${nm(k)} may still declare independence by force.`,{k,big:k===S.me||over===S.me})};
+ if(over===S.me){paper(`${nm(k)} asks for independence`,`${z.lead[0]} formally requests that ${nm(S.me)} release ${nm(k)}. If you refuse, ${nm(k)} will suffer riots and rebels, and may rise against you.`,k,[['Grant independence',()=>independence(k,true)],['Refuse',deny]]);return}
+ const yes=over?(N(over).stab<35||troops(k)>troops(over)*.5||Math.random()<.04):Math.random()<.12+S.day/3650+(z.stab>65?.05:0);
+ if(yes)independence(k,true);else deny()}
+function capture(i,k){const prev=S.c[i].o,wasCap=alive(prev)&&i===capI(prev);S.c[i].o=k;MEMO.clear();S.c[i].hp=hpMax(i)*.25;S.c[i].blk=false;if(C[i].o0!==k&&alive(k))N(k).inf+=1.2;
+ if(k===S.me){toast(`${C[i].name} captured!`,'good');sfx('cap')}else if(prev===S.me){toast(`${C[i].name} lost to ${nm(k)}`,'bad');sfx('bad')}
+ if(k===S.me||prev===S.me)log(`${C[i].name} captured by ${nm(k)}.`,k===S.me?'g':'r');
+ if(alive(prev)&&((wasCap&&!N(prev).rebel)||!owned(prev).length))capitulate(prev,k);paintCells()}
+const lands=(l,k)=>{const G=new Set(grp(k));G.add(k);return C.filter(c=>S.c[c.i].o===l||(c.o0===l&&G.has(S.c[c.i].o)))};
+function rebelWin(l,rk){const z=N(l),r=N(rk),id=r.party;owned(rk).forEach(c=>S.c[c.i].o=l);S.u.forEach(u=>{if(u.o===l&&u.k==='army')u.n*=.5});S.u.forEach(u=>{if(u.o===rk)u.o=l});r.dead=true;
+ [...S.wars].forEach(w=>{if(w.split('|').includes(rk))S.wars.delete(w)});z.stab=50;z.civil=false;z.starve=false;let t;
+ if(/Communist/.test(id)){z.gov='com';z.party='Communist Party of '+nm(l);z.lead=['Revolutionary Council','Chairman'];z.elecNext=null;t=`Communist revolutionaries seize power in ${nm(l)}.`}
+ else if(/Independence|Arab Revolt/.test(id)&&!z.ind){independence(l,true);t=`Independence fighters take control of ${nm(l)}.`}
+ else if(/Loyalist/.test(id)){z.ind=false;z.over=z.origOver||'the United Kingdom';z.gov='colony';z.lead=['Colonial Administrator','Governor'];z.party='Colonial administration';t=`Colonial rule is restored in ${nm(l)}.`}
+ else{z.gov='auth';z.party=id.replace(' insurgents','')+' junta';z.lead=['Military Council','Head of state'];z.elecNext=null;t=`Rebels overthrow the government of ${nm(l)} and set up a military junta.`}
+ news(`REVOLUTION IN ${nm(l).toUpperCase()}`,t,{k:l,big:l===S.me});paintCells();renderAll()}
+function capitulate(l,k){const z=N(l);if(z.capitulating)return;if(N(k)&&N(k).rebel&&k==='R'+l){rebelWin(l,k);return}if(N(k)&&!N(k).rebel&&!N(k).ind&&root(k)!==k&&root(k)!==l)k=root(k);z.capitulating=true;
+ [...S.wars].forEach(w=>{if(w.split('|').includes(l))S.wars.delete(w)});S.just=S.just.filter(j=>j.a!==l&&j.b!==l);S.u=S.u.filter(u=>!(u.o===l&&u.at!=null&&S.c[u.at].o!==l));
+ const big=lands(l,k).length;
+ if(z.rebel||!alive(k)){applyTerms(l,k,'annex');return}
+ if(k===S.me){paper(`${nm(l).toUpperCase()} SURRENDERS`,`The government of ${nm(l)} has capitulated to ${nm(S.me)}. Choose the peace terms. Annexing everything angers the world most.`,l,[['Annex completely',()=>applyTerms(l,k,'annex')],['Make it my puppet',()=>applyTerms(l,k,'puppet')],['Choose cities to take',()=>pickCities(l,k)]]);return}
+ const r=Math.random(),mode=big<3?'annex':r<.45?'puppet':r<.7?'partial':'annex';
+ applyTerms(l,k,mode,mode==='partial'?lands(l,k).filter(c=>S.c[c.i].o!==l).map(c=>c.i):null,true)}
+function applyTerms(l,k,mode,taken,restPuppet){MEMO.clear();const z=N(l);z.capitulating=false;const L=lands(l,k);
+ if(mode==='annex'){z.dead=true;owned(l).forEach(c=>S.c[c.i].o=k);S.u=S.u.filter(u=>u.o!==l);N(k).inf+=12;
+  Object.keys(S.n).forEach(x=>{const y=N(x);if(y.overK===l&&!y.ind){y.overK=k;y.over=nm(k)}});}
+ else{const T=new Set(taken||[]);L.forEach(c=>{S.c[c.i].o=T.has(c.i)?k:l});N(k).inf+=mode==='puppet'?6:T.size*1.2;
+  if(!owned(l).length){applyTerms(l,k,'annex');return}
+  if(mode==='puppet'||restPuppet){z.ind=false;z.overK=k;z.over=nm(k);z.st='Puppet of '+nm(k);z.fac=null;z.lead2=z.lead2||[...z.lead];z.party2=z.party2||z.party;z.gov2=z.gov2||z.gov;z.indDay=S.day+500+Math.random()*700|0;
+   [...S.wars].forEach(w=>{const[x,y]=w.split('|');if(x===l||y===l){const o=x===l?y:x;if(!grp(k).some(g=>atWar(g,o)))S.wars.delete(w)}});grp(k).forEach(g=>wars(g).forEach(o=>S.wars.add(wk(l,o))))}
+  S.u.forEach(u=>{if(u.o===l&&u.k==='army')u.n*=.5});capI(l)}
+ sendHome();const msg=mode==='annex'?`${nm(k)} annexes all of ${nm(l)}.`:mode==='puppet'?`${nm(l)} becomes a puppet state of ${nm(k)}, flying its colours.`:`${nm(k)} takes ${(taken||[]).length} cities; the rest of ${nm(l)} ${restPuppet?'becomes its puppet':'stays independent'}.`;
+ news(`${nm(l).toUpperCase()} CAPITULATES TO ${nm(k).toUpperCase()}`,msg,{k,big:l===S.me||k===S.me});paintCells();
+ if(l===S.me&&mode==='annex')end(false);else if(l===S.me){toast(`You are now a puppet of ${nm(k)}. You can ask for independence later.`,'bad')}
+ checkWin();renderAll()}
+function checkWin(){if(Object.keys(S.n).every(o=>o===S.me||!alive(o)||allied(o,S.me)||root(o)===S.me))end(true)}
+function pickCities(l,k){const L=lands(l,k);paper(`Peace terms for ${nm(l)}`,'Tick the cities you want to take. Cities you already occupy are ticked.',l,[['Take ticked, rest stays independent',()=>applyTerms(l,k,'partial',[...document.querySelectorAll('#np input:checked')].map(x=>+x.value),false)],['Take ticked, rest becomes my puppet',()=>applyTerms(l,k,'partial',[...document.querySelectorAll('#np input:checked')].map(x=>+x.value),true)]],
+ '<div style="max-height:40vh;overflow:auto;margin:8px 0">'+L.map(c=>`<label style="display:flex;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid #c9bea4"><input type="checkbox" value="${c.i}" ${S.c[c.i].o!==l?'checked':''} style="width:20px;height:20px"> ${c.name} <small>(level ${S.c[c.i].lvl}${S.c[c.i].o!==l?', occupied':''})</small></label>`).join('')+'</div>')}
+// rebels & civil war
+function rebels(k,forceIdeo){const rk='R'+k;if(S.n[rk]&&!S.n[rk].dead)return rk;const z=N(k),ideo=forceIdeo||(z.gov==='com'?'Nationalist':COMMIES.test(z.party)?'Nationalist':'Communist');
+ S.n[rk]={k:rk,inf:0,n:`${ideo} rebels of ${nm(k)}`,n2:`${ideo} rebels of ${nm(k)}`,st:'Rebel movement',col:ideo==='Communist'?'#6e1d1d':'#3b3b3b',f:'reb',gov:'auth',ind:true,rebel:true,lead:['Revolutionary Council','Leadership'],party:ideo+' insurgents',
+  money:60,mp:4000,pp:0,stab:50,law:1,tech:{...z.tech},cd:{},fac:null,dead:false,aggro:0,indDay:0,startCities:0};
+ S.op[rk]=-20;S.wars.add(wk(k,rk));return rk}
+function civilWar(k){const z=N(k);z.civil=true;const rk=rebels(k),cap=capOf(k),cs=owned(k).filter(c=>c!==cap).sort((a,b)=>Math.hypot(b.x-cap.x,b.y-cap.y)-Math.hypot(a.x-cap.x,a.y-cap.y));
+ cs.slice(0,Math.ceil(cs.length*.35)).forEach(c=>{S.c[c.i].o=rk;S.u.forEach(u=>{if(u.at===c.i&&u.o===k&&Math.random()<.6)u.o=rk});S.u.push(mk('army',rk,3000,c.i))});
+ N(rk).money=150;z.stab=35;news(`CIVIL WAR IN ${nm(k).toUpperCase()}`,`Famine and war weariness have shattered ${nm(k)}. ${N(rk).n} seize a third of the country.`,{k,big:k===S.me});paintCells();sendHome()}
+
+// ---------- historical events ----------
+const HIST=[
+ ['1936-02-26','J',()=>{N('J').stab-=15;news('Mutiny in Tokyo: the February 26 Incident','Young army officers attempt a coup in Tokyo and assassinate senior statesmen. The revolt is put down, but the army gains influence. (Japan: stability −15)',{k:'J'})}],
+ ['1936-03-09','J',()=>{N('J').lead=['Hirota Kōki','Prime Minister'];news('Hirota Kōki becomes Prime Minister of Japan','A new cabinet forms after the February crisis.',{k:'J'})}],
+ ['1936-05-08','R',()=>{if(!N('R').ind){N('R').lead=['Sir Archibald Cochrane','Governor'];news('New Governor for Burma','Sir Archibald Cochrane takes office in Rangoon.',{k:'R'})}}],
+ ['1936-08-05','K',()=>{if(!N('K').ind){N('K').lead=['Minami Jirō','Governor-General'];news('Minami Jirō named Governor-General of Korea','Tokyo tightens its grip on the peninsula.',{k:'K'})}}],
+ ['1936-09-02','T',()=>{if(!N('T').ind){N('T').lead=['Kobayashi Seizō','Governor-General'];news('Admiral Kobayashi Seizō to govern Taiwan','A naval officer takes over the Government-General in Taihoku.',{k:'T'})}}],
+ ['1936-09-16','D',()=>{if(!N('D').ind){N('D').lead=['A. W. L. Tjarda van Starkenborgh Stachouwer','Governor-General'];news('New Governor-General for the Indies','Tjarda van Starkenborgh Stachouwer arrives in Batavia.',{k:'D'})}}],
+ ['1936-11-25','J',()=>{N('J').stab+=5;news('Japan and Germany sign the Anti-Comintern Pact','Tokyo and Berlin pledge to cooperate against international communism.',{k:'J'})}],
+ ['1936-12-12','C',()=>news('Xi’an Incident: Chiang Kai-shek detained','Generals Zhang Xueliang and Yang Hucheng hold the Generalissimo in Xi’an, demanding a united front against Japan.',{k:'C',big:S.me==='C'||S.me==='Q'})],
+ ['1936-12-25','C',()=>{if(!alive('Q')||!atWar('C','Q'))return;const doIt=()=>{makePeace('C','Q');formFac('C','Q','Second United Front');news('Second United Front formed','Nationalists and Communists end their civil war to face Japan together.',{k:'C',big:true})};
+   if(S.me==='C'||S.me==='Q')paper('Chiang released: a united front?','The Communists offer to end the civil war and stand together against Japan.',S.me,[['Accept the United Front',doIt],['Fight on',()=>news('The civil war continues','No compromise between Nationalists and Communists.',{k:'C'})]]);else doIt()}],
+ ['1937-01-14','F',()=>{if(!N('F').ind){N('F').lead=['Jules Brévié','Governor-General'];news('Jules Brévié becomes Governor-General of Indochina','A Popular Front appointee arrives in Hanoi.',{k:'F'})}}],
+ ['1937-02-02','J',()=>{N('J').lead=['Hayashi Senjūrō','Prime Minister'];news('General Hayashi forms a cabinet','Hayashi Senjūrō becomes Prime Minister of Japan.',{k:'J'})}],
+ ['1937-04-01','R',()=>{if(!N('R').ind){N('R').party='Sinyetha Party';news('Burma separated from British India','Under the Government of Burma Act, Ba Maw becomes the first Premier of Burma.',{k:'R'})}}],
+ ['1937-06-04','J',()=>{N('J').lead=['Konoe Fumimaro','Prime Minister'];news('Prince Konoe becomes Prime Minister','Konoe Fumimaro forms a new government in Tokyo.',{k:'J'})}],
+ ['1937-07-07','J',()=>{if(!alive('J')||!alive('C')||atWar('J','C')||allied('J','C'))return;const go=()=>declare('J','C');
+   if(S.me==='J')paper('Shots at the Marco Polo Bridge','A clash between Japanese and Chinese troops near Peiping threatens to become full war.','J',[['Escalate to full war',go],['Seek a local settlement',()=>news('Incident settled locally','Tokyo chooses restraint, for now.',{k:'J'})]]);
+   else{news('Marco Polo Bridge Incident','Japanese and Chinese troops clash near Peiping. Tokyo orders a full offensive.',{k:'J',big:S.me==='C'||grp('C').includes(S.me)});go()}}],
+ ['1936-04-18','I',()=>{if(!N('I').ind){N('I').lead=['Lord Linlithgow','Viceroy'];news('Lord Linlithgow becomes Viceroy of India','He takes over from Lord Willingdon in New Delhi.',{k:'I'})}}],
+ ['1936-04-19','W',()=>{if(N('W').ind)return;N('W').stab-=20;const rk=rebels('W','Arab Revolt');['Jaffa','Gaza'].forEach(n=>S.u.push(mk('army',rk,2500,CI[n])));news('Arab revolt breaks out in Palestine','A general strike turns into an armed uprising against British rule and Jewish immigration.',{k:'W',big:S.me==='W'})}],
+ ['1936-08-19','V',()=>{N('V').stab-=5;news('Show trial opens in Moscow','Zinoviev and Kamenev stand trial as the purges deepen. (Soviet stability −5)',{k:'V'})}],
+ ['1936-10-29','Z',()=>{const z=N('Z');if(z.ind&&z.gov==='mon'){z.lead=['Hikmat Sulayman','Prime Minister'];z.stab-=10;news('Military coup in Baghdad','General Bakr Sidqi seizes power; Hikmat Sulayman becomes Prime Minister.',{k:'Z'})}}],
+ ['1936-12-05','V',()=>{N('V').stab+=5;news('New Soviet constitution adopted','The Congress of Soviets approves the "Stalin Constitution".',{k:'V'})}],
+ ['1938-03-03','SA',()=>{N('SA').oil=true;N('SA').money+=200;news('Oil struck at Dammam','American geologists find oil in Saudi Arabia. (Saudi income +30%)',{k:'SA',big:S.me==='SA'})}],
+ ['1938-07-29','V',()=>{if(alive('J')&&!atWar('J','V'))news('Clash at Lake Khasan','Soviet and Japanese troops fight on the Manchurian border.',{k:'V'})}],
+ ['1938-11-10','Y',()=>{if(N('Y').lead[0]==='Mustafa Kemal Atatürk'){N('Y').lead=['İsmet İnönü','President'];news('Atatürk dies','The founder of the Turkish Republic dies in Istanbul. İsmet İnönü becomes President.',{k:'Y',big:S.me==='Y'})}}],
+ ['1939-04-04','Z',()=>{N('Z').party='Hashemite monarchy (King Faisal II)';news('King Ghazi of Iraq killed in car crash','His infant son becomes King Faisal II.',{k:'Z'})}],
+ ['1936-03-07','DE',()=>{N('DE').stab+=5;news('German troops march into the Rhineland','Hitler remilitarises the Rhineland in breach of the Treaty of Versailles.',{k:'DE'})}],
+ ['1936-04-13','GR',()=>{if(N('GR').gov==='dem'){N('GR').lead=['Ioannis Metaxas','Prime Minister'];news('Ioannis Metaxas becomes Prime Minister of Greece','',{k:'GR'})}}],
+ ['1936-04-28','EG',()=>{N('EG').lead=['Farouk','King'];news('Farouk becomes King of Egypt','King Fuad I has died.',{k:'EG'})}],
+ ['1936-05-09','IT',()=>{N('IT').stab+=5;news('Mussolini proclaims an Italian empire','Italy annexes Ethiopia after a seven-month war.',{k:'IT'})}],
+ ['1936-07-17','ES',()=>{if(!alive('ES')||S.n.NS)return;breakaway('ES','NS',{n:'Nationalist Spain',st:'Nationalist rebels',col:'#6b7a3a',f:'esn',gov:'fas',lead:['Francisco Franco','Generalissimo'],party:'Nationalist faction'},['Burgos','Valladolid','Salamanca','Seville','Corunna','Zaragoza','Tetuán','Oviedo','Palma','Badajoz']);
+   news('CIVIL WAR IN SPAIN','Army generals rise against the Republic. Nationalist forces under Francisco Franco hold the north-west, Seville and Morocco.',{k:'ES',big:S.me==='ES'})}],
+ ['1936-08-04','GR',()=>{const z=N('GR');if(z.gov==='dem'){z.gov='auth';z.elecNext=null;z.party='4th of August Regime';z.lead=['Ioannis Metaxas','Prime Minister'];news('Metaxas suspends parliament','Greece becomes a dictatorship under Ioannis Metaxas.',{k:'GR',big:S.me==='GR'})}}],
+ ['1936-09-04','ES',()=>{const z=N('ES');if(alive('ES')&&z.gov==='dem'){z.lead=['Francisco Largo Caballero','Prime Minister'];news('Largo Caballero heads the Republic','A Popular Front war cabinet is formed in Madrid.',{k:'ES'})}}],
+ ['1936-10-25','IT',()=>{if(!alive('IT')||!alive('DE')||allied('IT','DE'))return;const go=()=>{formFac('IT','DE','Rome–Berlin Axis');news('The Rome–Berlin Axis','Italy and Germany agree to coordinate their foreign policy.',{k:'IT',big:S.me==='IT'||S.me==='DE'})};
+   if(S.me==='IT'||S.me==='DE')paper('An axis with '+(S.me==='IT'?'Germany':'Italy')+'?','Rome and Berlin propose to coordinate their foreign policy.',S.me,[['Sign the Axis',go],['Decline',()=>{}]]);else go()}],
+ ['1937-03-01','FI',()=>{N('FI').lead=['Kyösti Kallio','President'];news('Kyösti Kallio elected President of Finland','',{k:'FI'})}],
+ ['1937-05-17','ES',()=>{const z=N('ES');if(alive('ES')&&z.gov==='dem'){z.lead=['Juan Negrín','Prime Minister'];news('Juan Negrín becomes Prime Minister of the Republic','',{k:'ES'})}}],
+ ['1937-05-28','GB',()=>{const z=N('GB');if(/Conservative/.test(z.party)){z.lead=['Neville Chamberlain','Prime Minister'];if(z.parties)z.parties[0].l='Neville Chamberlain';news('Neville Chamberlain becomes Prime Minister','Stanley Baldwin retires.',{k:'GB'})}}],
+ ['1938-02-10','RO',()=>{const z=N('RO');if(z.gov==='dem'){z.gov='mon';z.elecNext=null;z.lead=['Carol II','King'];z.party='Front of National Rebirth';news('King Carol II seizes power','Romania becomes a royal dictatorship.',{k:'RO'})}}],
+ ['1938-03-12','DE',()=>{if(!alive('DE')||!alive('AT')||atWar('DE','AT')||root('AT')!=='AT')return;const go=()=>{applyTerms('AT','DE','annex');news('ANSCHLUSS','German troops enter Austria, which is annexed into Germany.',{k:'DE',big:true})};
+   if(S.me==='AT')paper('German troops at the border','Berlin demands that Austria accept union with Germany.','AT',[['Accept (game over)',go],['Resist',()=>declare('DE','AT')]]);else if(S.me==='DE')paper('Annex Austria?','Austria is ready for union. Annexing it raises world tension.','DE',[['Annex Austria',go],['Not now',()=>{}]]);else go()}],
+ ['1938-09-30','DE',()=>{if(!alive('DE')||!alive('CS')||atWar('DE','CS'))return;const go=()=>{['Reichenberg','Karlsbad'].forEach(n=>{const i=CI[n];if(S.c[i].o==='CS'){S.c[i].o='DE';S.u.forEach(u=>{if(u.at===i&&u.o==='CS')u.at=capI('CS')})}});N('DE').inf+=8;paintCells();news('The Munich Agreement','Britain and France agree that Germany may annex the Sudetenland.',{k:'DE',big:S.me==='CS'})};
+   if(S.me==='CS')paper('The Munich Agreement','Britain, France and Italy agree to give the Sudetenland to Germany.','CS',[['Accept',go],['Refuse and fight',()=>declare('DE','CS')]]);else if(S.me==='DE')paper('Claim the Sudetenland?','Britain and France will accept it at Munich.','DE',[['Take the Sudetenland',go],['Not now',()=>{}]]);else go()}],
+ ['1939-03-31','GB',()=>{if(!alive('GB')||!alive('PL')||allied('GB','PL')||S.me==='GB')return;formFac('GB','PL','Allies');news('Britain guarantees Poland','London pledges to defend Polish independence.',{k:'GB'})}],
+ ['1939-04-07','IT',()=>{if(!alive('IT')||!alive('AL')||atWar('IT','AL'))return;if(S.me==='IT')paper('Invade Albania?','King Zog’s kingdom lies across the Adriatic.','IT',[['Invade',()=>declare('IT','AL')],['Not now',()=>{}]]);else declare('IT','AL')}],
+ ['1939-09-01','DE',()=>{if(!alive('DE')||!alive('PL')||atWar('DE','PL')||allied('DE','PL'))return;if(S.me==='DE')paper('Invade Poland?','Britain and France have promised to defend Poland.','DE',[['Invade Poland',()=>declare('DE','PL')],['Not now',()=>{}]]);else declare('DE','PL')}],
+ ['1939-09-03','GB',()=>{['GB','FR'].forEach(k=>{if(alive(k)&&k!==S.me&&alive('DE')&&atWar('DE','PL')&&!atWar(k,'DE')&&!allied(k,'DE'))declare(k,'DE')})}],
+ ['1939-11-30','V',()=>{if(!alive('V')||!alive('FI')||atWar('V','FI')||S.me==='V')return;declare('V','FI')}],
+ ['1940-09-27','J',()=>{if(alive('J')&&alive('DE')&&!allied('J','DE')&&!atWar('J','DE')&&S.me!=='J')formFac('DE','J','Axis')}],
+ ['1939-04-07','A',()=>{if(/United Australia/.test(N('A').party)){N('A').lead=['Robert Menzies','Prime Minister'];news('Joseph Lyons dies in office','Robert Menzies becomes Prime Minister of Australia.',{k:'A'})}}]];
+function breakaway(k,key,def,names){const z=N(k);S.n[key]={...def,k:key,n2:def.n,ind:true,dead:false,money:200,mp:15000,pp:20,stab:60,starve:false,law:1,tech:{...z.tech},cd:{},fac:null,inf:0,aggro:S.day+20,indDay:0,civil:false,elecNext:null,startCities:names.length,capI:CI[names[0]]};S.op[key]=0;
+ names.forEach(n=>{const i=CI[n];if(i==null||S.c[i].o!==k)return;S.c[i].o=key;S.u.forEach(u=>{if(u.at===i&&u.o===k){if(Math.random()<.7)u.o=key;else u.at=capI(k)}});S.u.push(mk('army',key,4000,i))});
+ MEMO.clear();S.wars.add(wk(k,key));paintCells()}
+function formFac(a,b,name){MEMO.clear();const ra=root(a),rb=root(b),f=N(ra).fac||N(rb).fac||('f'+uid++);if(!S.facs[f])S.facs[f]={name:name||`${nm(ra)}-led alliance`};N(ra).fac=f;N(rb).fac=f;
+ MEMO.clear();[...S.wars].forEach(w=>{const[x,y]=w.split('|');if(allied(x,y))S.wars.delete(w)});MEMO.clear()}
+
+// ---------- elections ----------
+function election(k){const z=N(k);if(!z.parties)return;const shares=z.parties.map(p=>{let v=p.s*(.8+Math.random()*.4);if(p.n===z.party)v*=z.stab<40?.8:1.08;return v});const tot=shares.reduce((a,b)=>a+b,0);
+ const res=z.parties.map((p,i)=>({...p,v:shares[i]/tot*100})).sort((a,b)=>b.v-a.v),w=res[0];
+ z.party=w.n;z.bon=w.b;const keepL=(z.elec&&z.elec.keep&&!z.elec.colony)||!z.ind;if(w.l&&!keepL)z.lead=[w.l,z.lt2||z.lead[1]];if(w.b==='stab')z.stab=Math.min(100,z.stab+8);
+ z.parties.forEach(p=>p.s=p.s*.6+(res.find(r=>r.n===p.n).v)*.4);
+ if(z.elecQ&&z.elecQ.length)z.elecNext=z.elecQ.shift();else z.elecNext=S.day+365*((z.elec&&z.elec.every)||z.every||4);
+ let extra='';if(COMMIES.test(w.n)){z.gov='com';z.elecNext=null;extra=' The new government suspends future elections.'}
+ const tbl='<div class="vote">'+res.map(r=>`<span>${r.n}</span><i style="width:${r.v.toFixed(0)}%"></i><b>${r.v.toFixed(1)}%</b>`).join('')+'</div>';
+ news(`${w.n.toUpperCase()} WINS ${nm(k).toUpperCase()} ELECTION`,`${w.n} takes ${w.v.toFixed(1)}% of the vote.${w.l&&!keepL?' '+w.l+' leads the new government.':''}${extra}`,{k,big:k===S.me,extra:tbl});
+ if(k===S.me)sfx('vote')}
+
+// ---------- tick ----------
+function tick(){
+ if(!S||S.over)return;MEMO.clear();S.day++;S.date=new Date(D0.getTime()+S.day*864e5);lastTick=performance.now();
+ HIST.forEach((h,i)=>{if(!S.hist.has(i)&&dayOf(h[0])<=S.day){S.hist.add(i);if(alive(h[1]))h[2]()}});
+ for(const k of Object.keys(S.n)){const z=N(k);if(z.dead)continue;
+  z.money+=income(k)-upkeep(k);z.mp+=mpInc(k);z.pp+=.3+(z.stab>60?.1:0);
+  if(z.money<0){z.money=0;if(!z.starve){z.starve=true;if(k===S.me){news(`FAMINE GRIPS ${nm(k).toUpperCase()}`,'The treasury is empty. Food cannot be bought, soldiers go unpaid and unrest spreads. Cut the army or make peace.',{k,big:true});sfx('bad')}}
+   S.u.forEach(u=>{if(u.o===k&&u.k==='army')u.n*=.9985})}else if(z.money>20)z.starve=false;
+  const target=(z.gov==='colony'?58:65)-(z.gov==='dem'?9:7)*warN(k)-(z.starve?40:0)+(z.propTill>S.day?15:0)-(z.law===2?10:0)+({auth:5,com:5,mon:8,fas:3}[z.gov]||0)+(z.bon==='stab'?5:0)-(z.unrestTill>S.day?12:0);z.inf=Math.max(0,(z.inf||0)-.025);
+  z.stab=clamp(z.stab+(target-z.stab)*.012,0,100);
+  if(!z.rebel&&z.stab<30&&Math.random()<(30-z.stab)/2600){const cs=owned(k).filter(c=>!c.cap);if(cs.length){const c=cs[Math.random()*cs.length|0],rk=rebels(k);S.u.push(mk('army',rk,2000+Math.random()*3000|0,c.i));if(k===S.me){toast(`Rebels rise up in ${c.name}!`,'bad');log(`Rebels rise up in ${c.name}.`,'r')}}}
+  if(!z.rebel&&!z.civil&&z.stab<12&&owned(k).length>3)civilWar(k);
+  if(z.elecNext!=null&&S.day>=z.elecNext&&(z.ind||(z.elec&&z.elec.hold))&&z.gov!=='com')election(k);
+ }
+ if(S.day%5===0)for(const k of Object.keys(S.n)){const z=N(k);if(z.dead||k===S.me||owned(k).length)continue;if(z.rebel||!S.u.some(u=>u.o===k&&u.k==='army'&&u.n>500)){z.dead=true;S.u=S.u.filter(u=>u.o!==k);[...S.wars].forEach(w=>{if(w.split('|').includes(k))S.wars.delete(w)});S.just=S.just.filter(x=>x.a!==k&&x.b!==k);MEMO.clear()}}
+ S.just=S.just.filter(j=>{if(!alive(j.a)||!alive(j.b)||atWar(j.a,j.b))return false;if(j.d>0&&--j.d===0){if(j.a===S.me){log(`War goal against ${nm(j.b)} is ready.`,'g');toast(`War goal against ${nm(j.b)} ready. Declare war in Diplomacy.`,'good')}else{declare(j.a,j.b);return false}}return true});
+ // movement
+ for(const u of S.u){if(u.at!=null)continue;const f=C[u.from],t=C[u.to],d=Math.hypot(f.x-t.x,f.y-t.y)||1;
+  const sea=u.k==='army'&&f.adj.get(u.to)==='s',v=u.k==='army'?2.2*spdM(u.o)*(sea?.7:1):u.k==='fleet'?5:28;
+  u.pt=u.t;u.t+=v/d;if(u.t>=1){u.pt=0;arrive(u,sea)}}
+ S.u=S.u.filter(u=>u.n>=(u.k==='army'?100:1));
+ // battles
+ const AIRU=S.u.filter(u=>u.k==='air'&&u.at!=null);const at=new Map();S.u.forEach(u=>{if(u.at!=null){if(!at.has(u.at))at.set(u.at,[]);at.get(u.at).push(u)}});
+ S.c.forEach(c=>{c.sg=false;c.blk=false});
+ at.forEach((list,i)=>{const c=S.c[i],o=c.o;if(o==='X')return;const foe=u=>atWar(u.o,o),fr=u=>friendly(u.o,o);
+  const fA=list.filter(u=>u.k==='fleet'&&foe(u)),fD=list.filter(u=>u.k==='fleet'&&fr(u));
+  if(fA.length&&fD.length){const a=fA.reduce((s,u)=>s+u.n*navM(u.o),0),d=fD.reduce((s,u)=>s+u.n*navM(u.o),0),sa=fA.reduce((s,u)=>s+u.n,0),sd=fD.reduce((s,u)=>s+u.n,0);
+   fD.forEach(u=>u.n-=Math.min(u.n,a*.03*u.n/sd));fA.forEach(u=>u.n-=Math.min(u.n,d*.03*u.n/sa));if(fA.some(u=>u.o===S.me)||fD.some(u=>u.o===S.me))if(Math.random()<.05)sfx('boom')}
+  else if(fA.length){c.blk=true;c.hp=Math.max(0,c.hp-fA.reduce((s,u)=>s+u.n,0)*.6)}
+  const ats=list.filter(u=>u.k==='army'&&foe(u)),dfs=list.filter(u=>u.k==='army'&&fr(u));if(!ats.length)return;c.sg=true;
+  const air=side=>AIRU.reduce((s,u)=>s+(u.at!=null&&Math.hypot(C[u.at].x-C[i].x,C[u.at].y-C[i].y)<190&&(side==='a'?atWar(u.o,o):friendly(u.o,o))?u.n*airM(u.o):0),0);
+  const pa=air('a'),pd=air('d'),fa=1+.35*pa/(pa+pd+20),fdf=1+.35*pd/(pa+pd+20);
+  AIRU.forEach(u=>{if(u.at==null||Math.hypot(C[u.at].x-C[i].x,C[u.at].y-C[i].y)>=190)return;const enemyAir=atWar(u.o,o)?pd:friendly(u.o,o)?pa:0;u.n-=Math.min(u.n*.02,enemyAir*.003)});
+  const dT=dfs.reduce((s,a)=>s+a.n,0),aT=ats.reduce((s,a)=>s+a.n,0);
+  const toD=ats.reduce((s,a)=>s+a.n*.02*atkM(a.o),0)*fa*(c.blk?1.2:1)+pa*.4,toA=((dT>0?dfs.reduce((s,a)=>s+a.n*defM(a.o),0):0)+c.hp*.5)*.02*(1+.08*c.lvl)*fdf+pd*.4;
+  if(dT>0){const tk=Math.min(toD,dT);dfs.forEach(a=>a.n-=tk*a.n/dT);c.hp=Math.max(0,c.hp-(toD-tk))}else c.hp=Math.max(0,c.hp-toD);
+  ats.forEach(a=>a.n-=toA*a.n/aT);
+  if(Math.random()<.03&&(ats.some(a=>a.o===S.me)||o===S.me))sfx('boom');
+  S.u=S.u.filter(u=>{if(u.n>=(u.k==='army'?100:1))return true;if(u.o===S.me)log(`Your ${u.k==='army'?'army':u.k==='fleet'?'fleet':'air wing'} was destroyed near ${C[i].name}.`,'r');return false});
+  if(!S.u.some(a=>a.k==='army'&&a.at===i&&friendly(a.o,o))&&c.hp<=0){const w=S.u.filter(a=>a.k==='army'&&a.at===i&&atWar(a.o,o)).sort((x,y)=>y.n-x.n)[0];if(w)capture(i,w.o)}});
+ S.c.forEach((c,i)=>{if(!c.sg&&c.o!=='X')c.hp=Math.min(hpMax(i),c.hp+hpMax(i)*.02)});
+ const ks=Object.keys(S.n);ks.forEach((k,j)=>{if(k!==S.me&&alive(k)&&(S.day+j)%4===0)ai(k)});
+ if(alive(S.me)){const A=S.auto;if(A.econ&&S.day%4===1)aiEcon(S.me,true);if(A.stab&&S.day%6===2)aiStab(S.me,true);if(A.def&&S.day%3===0)aiArmies(S.me,true)}
+ if(S.day%30===0){aiDiplo();coalitions();saveGame('auto',true)}
+ Object.keys(S.op).forEach(k=>S.op[k]*=.9995);
+ dirty=true;if(S.day%2===0)citiesDirty=true;if(performance.now()-lastUI>900){lastUI=performance.now();renderUI()}
+}
+function arrive(u,sea){const to=u.to,o=S.c[to].o;
+ if(u.k==='army'&&sea){const near=[u.from,to],en=S.u.filter(f=>f.k==='fleet'&&near.includes(f.at)&&atWar(f.o,u.o)).reduce((s,f)=>s+f.n,0),my=S.u.filter(f=>f.k==='fleet'&&near.includes(f.at)&&friendly(f.o,u.o)).reduce((s,f)=>s+f.n,0);
+  if(en>my){u.n*=.6;if(u.o===S.me){toast('Transports attacked by the enemy navy! 40% lost','bad');sfx('boom')}}}
+ if(u.k==='air'){u.at=to;u.path=[];merge(u);return}
+ if(u.k==='fleet'){if(u.path.length){u.from=to;u.to=u.path.shift();u.t=0;return}u.at=canStop(u,to)?to:u.from;u.path=[];merge(u);return}
+ if(friendly(u.o,o)){if(u.path.length){const nx=u.path[0],on=S.c[nx].o;if(friendly(u.o,on)||atWar(u.o,on)){u.from=to;u.to=u.path.shift();u.t=0;return}}u.at=to;u.path=[];merge(u)}
+ else if(atWar(u.o,o)){u.at=to;u.path=[]}else{u.at=u.from;u.path=[];merge(u)}}
+
+// ---------- AI ----------
+const isFront=(i,k)=>[...C[i].adj.keys()].some(j=>atWar(k,S.c[j].o));
+function aiEcon(k,player){const z=N(k),cap=capOf(k);if(!cap)return;const foes=wars(k),mine=owned(k);
+ let want=5000+mine.length*1200*(foes.length?1.6:1);if(player&&foes.length)want=Math.max(want,Math.max(...[...new Set(foes.map(root))].map(r=>troops(r)))*1.1);const reserve=player?upkeep(k)*90+50:20,afford=z.money>upkeep(k)*60+reserve;
+ if(troops(k)<want&&z.mp>=1000&&z.money>=15+(player?reserve:0)&&!z.starve&&(income(k)-upkeep(k)>(player?.3:-99)||(player&&foes.length&&z.money>upkeep(k)*120+60))){const n=Math.min(5,Math.floor(z.mp/1000),Math.floor((z.money-(player?reserve:0))/15))*1000;if(n>0){const fr=mine.filter(c=>isFront(c.i,k)).sort((a,b)=>garrison(a.i)-garrison(b.i))[0];build(k,(fr||cap).i,'army',n)}}
+ else if(afford){const ports=mine.filter(c=>c.port);if(ports.length&&ships(k)<mine.length*.8&&z.money>200+reserve)build(k,(cap.port?cap:ports[0]).i,'fleet',2);
+  else if(planes(k)<mine.length*2.5&&z.money>150+reserve){const ac=mine.filter(c=>S.c[c.i].lvl>=2).sort((a,b)=>(isFront(b.i,k)?1:0)-(isFront(a.i,k)?1:0))[0];if(ac)build(k,ac.i,'air',10)}
+  else{const c=mine.filter(c=>S.c[c.i].lvl<5).sort((a,b)=>upCost(a.i)-upCost(b.i))[0];if(c&&z.money>=upCost(c.i)+40+reserve){z.money-=upCost(c.i);S.c[c.i].lvl++;if(player)log(`Advisers upgraded ${c.name}.`)}
+   const t=Object.keys(TECH).filter(t=>z.tech[t]<5).sort((a,b)=>z.tech[a]-z.tech[b])[0];if(t&&z.money>techCost(k,t)*2+reserve){z.money-=techCost(k,t);z.tech[t]++;if(player)log(`Advisers researched ${TECH[t][0]}.`)}}}}
+function aiStab(k,player){const z=N(k);
+ if(z.pp>=30&&z.stab<(player?55:45)&&!(z.propTill>S.day)){z.pp-=30;z.propTill=S.day+120;if(player)log('Advisers launched a propaganda campaign.','g')}
+ if(z.law===2&&(z.stab<35||z.starve)&&z.pp>=50&&!cd(k,'law')){z.pp-=50;z.law=1;setCd(k,'law',180);if(player)log('Advisers relaxed conscription to calm the country.','g')}
+ if((z.starve||(z.money<40&&income(k)<upkeep(k)))&&troops(k)>6000){const a=units(k,'army').filter(u=>u.at!=null&&!S.c[u.at].sg).sort((x,y)=>y.n-x.n)[0];if(a){const cut=a.n*.15;a.n-=cut;z.mp+=cut*.8;MEMO.clear();if(player)log(`Advisers demobilised ${fmtN(cut)} soldiers to save money.`,'g')}}}
+function aiArmies(k,defendOnly){const z=N(k),foes=wars(k),mine=owned(k),G=new Set(grp(k));G.add(k);
+ const friendSieged=C.filter(c=>G.has(S.c[c.i].o)&&S.c[c.i].sg).map(c=>c.i);
+ const hot=new Map();S.u.forEach(u=>{if(u.k!=='army'||u.o===k||!G.has(u.o))return;const t=u.at!=null?u.at:(u.path.length?u.path[u.path.length-1]:u.to);if(t!=null&&atWar(k,S.c[t].o))hot.set(t,(hot.get(t)||0)+u.n*atkM(u.o))});
+ for(const a of units(k,'army')){if(a.at==null||!friendly(k,S.c[a.at].o)||!S.u.includes(a))continue;if(k===S.me&&a.id===S.selU)continue;const{dist}=dijk(k,a.at,'army');
+  const help=friendSieged.filter(i=>i!==a.at&&dist[i]<(S.c[i].o===k?320:420)).sort((x,y)=>dist[x]-dist[y])[0];
+  if(help!=null&&!friendSieged.includes(a.at)){const atCap=a.at===capI(k);if(atCap&&a.n>2500)split(a,.35);order(a,help);if(k===S.me)log(`Your army marches to defend ${C[help].name}.`,'g');continue}
+  if(defendOnly||!foes.length)continue;let best=null,bs=Infinity;
+  C.forEach(c=>{const o=S.c[c.i].o;if(!atWar(k,o)||dist[c.i]===Infinity)return;const def=(garrison(c.i)+S.c[c.i].hp*.6)*(alive(o)?defM(o):1),help=hot.get(c.i)||0;
+   if(a.n*atkM(k)+help>def*1.2&&a.n*atkM(k)>def*.25){const sc=dist[c.i]+def*.004-(c.cap&&c.o0===o?150:0)-(help?260:0);if(sc<bs){bs=sc;best=c.i}}});
+  const atCap=a.at===capI(k);if(best!=null){if((isFront(a.at,k)||atCap)&&a.n>2500)split(a,atCap?.35:.25);order(a,best);if(hot.has(best)&&grp(k).includes(S.me)&&Math.random()<.3)toast(`${nm(k)} sends troops to help at ${C[best].name}`,'good');continue}
+  if(!isFront(a.at,k)){let f=null,fd=Infinity;mine.forEach(c=>{if(isFront(c.i,k)&&dist[c.i]<fd){fd=dist[c.i];f=c.i}});if(f!=null){if(atCap&&a.n>2500)split(a,.35);order(a,f)}}}}
+function ai(k){const z=N(k),cap=capOf(k);if(!cap)return;const foes=wars(k),mine=owned(k);
+ if(!z.ind&&!z.rebel&&S.day>=z.indDay){const ovr=z.overK&&alive(z.overK)?z.overK:null;if(z.unrestTill>S.day){if(z.pp>=60&&(!ovr||troops(k)>troops(ovr)*.4)&&Math.random()<.05){z.pp-=60;independence(k)}}else if(z.pp>=40&&!cd(k,'req'))requestInd(k)}
+ if(z.ind&&!z.rebel&&!foes.length&&z.pp>=40&&S.day>=z.aggro&&Math.random()<(AGGR[k]??(z.gov==='dem'?.08:.22))*.35&&(z.inf||0)<35&&!S.just.some(j=>j.a===k)&&z.stab>40&&!z.starve){
+  const t=Object.keys(S.n).filter(o=>o!==k&&alive(o)&&N(o).ind&&!allied(k,o)&&mine.some(c=>[...c.adj.keys()].some(j=>S.c[j].o===o))&&troops(o)<troops(k)*.8).sort((x,y)=>troops(x)-troops(y))[0];
+  if(t){S.just.push({a:k,b:t,d:30});z.pp-=40;log(`${nm(k)} is justifying a war goal against ${nm(t)}.`,t===S.me?'r':'');if(t===S.me){toast(`${nm(k)} is justifying war against you!`,'bad');chatIn(k,`${nm(k)} has begun justifying a war goal against you. Our patience has ended.`)}}}
+ aiStab(k);aiEcon(k);aiArmies(k);
+ for(const f of units(k,'fleet')){if(f.at==null)continue;if(foes.length){const tg=C.filter(c=>c.port&&atWar(k,S.c[c.i].o)).map(c=>{const en=S.u.filter(u=>u.k==='fleet'&&u.at===c.i).reduce((s,u)=>s+u.n,0);return{c,en,d:Math.hypot(c.x-C[f.at].x,c.y-C[f.at].y)}}).filter(t=>t.en<f.n*.8&&t.d<900).sort((a,b)=>a.d-b.d)[0];if(tg)order(f,tg.c.i)}
+  else if(!friendly(k,S.c[f.at].o)&&cap.port)order(f,cap.i)}
+ for(const p of units(k,'air')){if(p.at==null)continue;if(foes.length){const G=new Set(grp(k));G.add(k);const b=C.filter(c=>G.has(S.c[c.i].o)&&(isFront(c.i,k)||S.c[c.i].sg)&&Math.hypot(c.x-C[p.at].x,c.y-C[p.at].y)<600).sort((x,y)=>(S.c[y.i].sg?1:0)-(S.c[x.i].sg?1:0))[0];if(b&&b.i!==p.at&&!isFront(p.at,k))order(p,b.i)}}
+}
+function aiDiplo(){const ks=Object.keys(S.n).filter(k=>alive(k)&&k!==S.me&&N(k).ind&&!N(k).rebel);
+ ks.forEach(k=>{const foes=wars(k);if(!foes.length)return;
+  ks.forEach(o=>{if(o===k||allied(k,o)||atWar(k,o))return;if(foes.some(f=>atWar(o,f))&&Math.random()<.15)formFac(k,o)});
+  foes.forEach(f=>{if(f===S.me||!alive(f))return;const lost=N(k).startCities?1-owned(k).length/N(k).startCities:0;if(lost>.3&&troops(k)<troops(f)*.6&&Math.random()<.3&&!grp(k).includes(S.me)&&!grp(f).includes(S.me))makePeace(k,f)})});
+ ks.forEach(k=>{if(!N(S.me).ind)return;const op=S.op[k];
+  if(op>45&&!allied(k,S.me)&&!atWar(k,S.me)&&wars(S.me).some(f=>atWar(k,f))&&!(N(S.me).cd['offer'+k]>S.day)){setCd(S.me,'offer'+k,120);chatIn(k,'We share a common enemy. We propose a formal alliance.',[['Accept alliance','ally'],['Decline','no']])}
+  if(atWar(k,S.me)){const lost=N(k).startCities?1-owned(k).length/N(k).startCities:0;if((lost>.25||troops(k)<troops(S.me)*.5)&&Math.random()<.25&&!(N(S.me).cd['po'+k]>S.day)){setCd(S.me,'po'+k,90);chatIn(k,'The war has cost us dearly. We propose an immediate white peace.',[['Accept peace','peace'],['Refuse','no']])}}})}
+
+function coalitions(){Object.keys(S.n).forEach(a=>{const z=N(a);if(!alive(a)||z.rebel||(z.inf||0)<75||z.coalTill>S.day||S.day<180)return;
+ const mine=C.filter(c=>S.c[c.i].o===a||(S.c[c.i].o!=='X'&&root(S.c[c.i].o)===a));
+ const cand=Object.keys(S.n).filter(o=>o!==a&&alive(o)&&N(o).ind&&!N(o).rebel&&!allied(o,a)&&root(o)===o&&owned(o).some(c=>mine.some(m=>Math.hypot(m.x-c.x,m.y-c.y)<500))).map(o=>({o,d:Math.min(...owned(o).map(c=>Math.min(...mine.map(m=>Math.hypot(m.x-c.x,m.y-c.y)))))})).sort((x,y)=>x.d-y.d).slice(0,6).map(x=>x.o);
+ if(cand.length<2||cand.reduce((s,o)=>s+strength(o),0)<strength(a)*.5)return;z.coalTill=S.day+730;const f='coal'+(uid++);S.facs[f]={name:'Coalition against '+nm(a)};
+ const ai=cand.filter(o=>o!==S.me);ai.forEach(o=>{N(o).fac=f;S.op[o]-=a===S.me?30:0});
+ news(`COALITION FORMS AGAINST ${nm(a).toUpperCase()}`,`${ai.map(nm).join(', ')} unite to stop the expansion of ${nm(a)}.`,{k:a,big:a===S.me||cand.includes(S.me)});
+ if(cand.includes(S.me))chatIn(ai[0],`A coalition is forming against ${nm(a)}. Will you join us?`,[['Join the coalition','coal:'+f+':'+a],['Stay out','no']]);
+ if(ai.length)declare(ai[0],a,true,true)})}
+// ---------- chat diplomacy ----------
+function chatIn(k,t,acts){(S.chat[k]=S.chat[k]||[]).push({me:0,t,acts,d:fmtD(S.date)});if(!(tab==='dip'&&S.chatWith===k))S.unread.add(k);sfx('news');if(tab==='dip')panel(true)}
+function chatOut(k,t){(S.chat[k]=S.chat[k]||[]).push({me:1,t,d:fmtD(S.date)})}
+function strength(k){return grp(k).reduce((s,x)=>s+troops(x)+ships(x)*400+planes(x)*60,0)}
+function reply(k,intent){const z=N(k),me=S.me,M=N(me),op=S.op[k],sig=`— Foreign Ministry of ${nm(k)}`;let r='';
+ const colonyNo=!z.ind?`As ${z.st.toLowerCase()}, our foreign affairs are decided by ${z.over}. We cannot agree to this.`:null;
+ if(intent==='greet'){if(!(M.cd['hi'+k]>S.day)){S.op[k]+=3;setCd(me,'hi'+k,30)}r=op>20?`Greetings, friends. ${z.lead[0]} sends warm regards.`:op<-20?'We acknowledge your message. Nothing more.':`Greetings. ${nm(k)} is listening.`}
+ else if(intent==='insult'){S.op[k]-=15;r=['Such words will be remembered.','Insults do not become a statesman. Our ambassador has been recalled.'][Math.random()*2|0]}
+ else if(intent==='ally'){if(cd(me,'ally'+k))r=`We answered this only recently. Ask again in ${cd(me,'ally'+k)} days.`;else if(!M.ind)r='Your country is not sovereign. We do not ally with colonies.';else if(colonyNo)r=colonyNo;else if(allied(k,me))r='We are already allies.';else if(atWar(k,me))r='We are at war. First, make peace.';
+  else{setCd(me,'ally'+k,60);const common=wars(me).some(f=>atWar(k,f)),fear=Object.keys(S.n).some(o=>alive(o)&&o!==k&&S.just.some(j=>j.a===o&&j.b===k));
+   if(M.pp<25)r='Your government lacks the political weight for such a treaty (25 political power needed).';else if(op>=30||(op>=0&&(common||fear))||(op>=10&&Math.random()<.35)){M.pp-=25;formFac(me,k);S.op[k]+=10;r=`${nm(k)} accepts. Our nations now stand together; an attack on one is an attack on all.`;news(`${nm(me)} and ${nm(k)} sign an alliance`,'The two governments pledge mutual defence.',{k:me});sfx('vote')}
+   else{S.op[k]-=3;r=`${nm(k)} declines an alliance at this time. Improve our relations first.`}}}
+ else if(intent==='peace'){if(!atWar(k,me))r='We are not at war with you.';else if(cd(me,'peace'+k))r=`Our answer stands. Try again in ${cd(me,'peace'+k)} days.`;else{setCd(me,'peace'+k,45);const lost=z.startCities?1-owned(k).length/z.startCities:0;
+   if(lost>.2||strength(k)<strength(me)*.6||(S.day>500&&Math.random()<.3)){makePeace(me,k);S.op[k]+=10;r='We accept. Let the fighting end.'}else r='Peace? We are winning this war. Our answer is no.'}}
+ else if(intent==='trade'){if(cd(me,'trade'+k))r=`Our trade delegation is busy. Return in ${cd(me,'trade'+k)} days.`;else if(atWar(k,me))r='We do not trade with the enemy.';else{setCd(me,'trade'+k,180);
+   if(op>=5||Math.random()<.3){M.tradeTill=S.day+365;z.tradeTill=S.day+365;S.op[k]+=5;r='Agreed. A one-year trade treaty is signed: both our incomes rise by 8%.'}else r='We see no benefit in such a deal right now.'}}
+ else if(intent==='improve'){if(cd(me,'imp'+k))r=`Our envoys are still talking. Try again in ${cd(me,'imp'+k)} days.`;else if(M.pp<15)r='You need 15 political power for an embassy mission.';else{M.pp-=15;setCd(me,'imp'+k,30);S.op[k]+=20;r='Your envoy was received warmly. Relations improve.'}}
+ else if(intent==='threat'){S.op[k]-=20;if(z.ind&&strength(me)>strength(k)*2.5&&Math.random()<.5)r='We have no wish for conflict with you. Let us keep calm.';else{r='Threats will not move us. Our army is ready.';if(z.ind&&M.ind&&!S.just.some(j=>j.a===k&&j.b===me)&&z.pp>=20&&Math.random()<.4){S.just.push({a:k,b:me,d:30});z.pp-=20;r+=' We are preparing a war goal against you.'}}}
+ else if(intent==='demand'){if(cd(me,'dem'+k))r=`You asked recently. Wait ${cd(me,'dem'+k)} days.`;else{setCd(me,'dem'+k,90);const bc=owned(k).filter(c=>!c.cap&&[...c.adj.keys()].some(j=>S.c[j].o===me))[0];
+   if(!bc)r='We share no border city you could claim.';else if(z.ind&&strength(me)>strength(k)*3&&op>-40){S.c[bc.i].o=me;S.u.forEach(u=>{if(u.at===bc.i&&u.o===k)u.at=capOf(k).i});paintCells();S.op[k]-=30;r=`Under protest, we cede ${bc.name} to you.`;news(`${nm(k)} cedes ${bc.name} to ${nm(me)}`,'Bowing to pressure, the city changes hands without a shot.',{k:me})}
+   else{S.op[k]-=25;r=`You will never have ${bc.name}.`}}}
+ else r=['We have noted your message.','Our ministry will study your proposal.','Please be specific: alliance, peace, trade, or relations?'][Math.random()*3|0];
+ return r+'\n'+sig}
+function parse(t){t=t.toLowerCase();if(/\b(ally|alliance|join|faction|together|friend)/.test(t))return'ally';if(/peace|ceasefire|truce|stop the war|surrender/.test(t))return'peace';if(/trade|deal|money|loan|business|econom|rubber|oil/.test(t))return'trade';
+ if(/non.?aggression|relation|embassy|envoy|respect|cooperat/.test(t))return'improve';if(/give|cede|demand|hand over|territor|city/.test(t))return'demand';if(/threat|destroy|crush|invade|attack|annihilat|or else|war\b/.test(t))return'threat';
+ if(/stupid|idiot|weak|loser|fool|dumb/.test(t))return'insult';if(/^(hi|hello|hey|greet|salam|good (morning|day))/.test(t.trim()))return'greet';return'other'}
+function talk(k,text,intent){chatOut(k,text);const r=reply(k,intent||parse(text));setTimeout(()=>{if(!S)return;(S.chat[k]=S.chat[k]||[]).push({me:0,t:r,d:fmtD(S.date)});sfx('news');panel(true)},450);panel(true)}
+
+// ---------- view ----------
+const box=$('#box'),sv=$('#sv');let V={x:0,y:0,z:1},cw=1,ch=1,fitZ=1;
+function fit(){const r=box.getBoundingClientRect();cw=r.width||1;ch=r.height||1;fitZ=Math.min(cw/MW,ch/MH)}
+function applyView(){V.z=clamp(V.z,fitZ*.9,30);const vw=cw/V.z,vh=ch/V.z;V.x=clamp(V.x,-vw*.6,MW-vw*.4);V.y=clamp(V.y,-vh*.6,MH-vh*.4);viewDirty=true}
+const tc=$('#tc'),tx=tc.getContext('2d'),hc=document.createElement('canvas').getContext('2d');let DPR=1;
+function sizeCanvas(){DPR=Math.min(2,window.devicePixelRatio||1);tc.width=Math.round(cw*DPR);tc.height=Math.round(ch*DPR);TC=null;terrDirty=true}
+let TCv=document.createElement('canvas'),TC=null,lastViewT=0,ownDirty=false,lastOwnT=0;
+function renderCache(){const D=Math.min(DPR,1.5),z=V.z,vw=cw/z,vh=ch/z,x0=V.x-vw*.5,y0=V.y-vh*.5,x1=x0+vw*2,y1=y0+vh*2,W=Math.ceil(vw*2*z*D),H=Math.ceil(vh*2*z*D);
+ if(TCv.width!==W||TCv.height!==H){TCv.width=W;TCv.height=H}const g=TCv.getContext('2d');g.setTransform(1,0,0,1,0,0);g.fillStyle='#183445';g.fillRect(0,0,W,H);TC={x0,y0,x1,y1,z,D};if(!REG.length)return;
+ const zz=z*D,px=D/zz;g.setTransform(zz,0,0,zz,-x0*zz,-y0*zz);
+ g.strokeStyle='rgba(255,255,255,.05)';g.lineWidth=px;g.beginPath();for(let lo=-20;lo<=180;lo+=10){g.moveTo(X(lo),y0);g.lineTo(X(lo),y1)}for(let la=70;la>=-40;la-=10){g.moveTo(x0,Y(la));g.lineTo(x1,Y(la))}g.stroke();
+
+ const cc={};const fillOf=i=>{const o=S?S.c[i].o:C[i].o0;let f=cc[o];if(!f){f=o==='X'?'#5f5c55':S?mix(mapCol(o),'#183445',.12):mix(NATD[o]?NATD[o].col:'#777','#183445',.12);cc[o]=f}return S&&S.selC===i?mix(f,'#ffffff',.3):f};
+ const vis=R=>!(R.bb[2]<x0||R.bb[0]>x1||R.bb[3]<y0||R.bb[1]>y1);
+ REG.forEach(R=>{if(!vis(R))return;if(!R.cells.length){g.fillStyle='#4f4c46';g.fill(R.p,'evenodd');return}g.save();g.clip(R.p,'evenodd');
+  R.cells.forEach(c=>{g.fillStyle=fillOf(c.c);g.fill(c.p)});g.strokeStyle='rgba(8,10,12,.5)';g.lineWidth=.7*px;R.cells.forEach(c=>g.stroke(c.p));g.restore()});
+ g.strokeStyle='#0b1820';g.lineWidth=1.2*px;REG.forEach(R=>{if(vis(R))g.stroke(R.p)});
+}
+function drawTerr(force){const vw=cw/V.z,vh=ch/V.z,ok=TC&&TC.z===V.z&&V.x>=TC.x0&&V.y>=TC.y0&&V.x+vw<=TC.x1&&V.y+vh<=TC.y1;
+ if(force||!TC||(!ok&&performance.now()-lastViewT>160))renderCache();
+ tx.setTransform(1,0,0,1,0,0);tx.fillStyle='#183445';tx.fillRect(0,0,tc.width,tc.height);const sc=V.z/TC.z*DPR/TC.D;
+ tx.drawImage(TCv,(TC.x0-V.x)*V.z*DPR,(TC.y0-V.y)*V.z*DPR,TCv.width*sc,TCv.height*sc);
+ tx.setTransform(DPR,0,0,DPR,0,0);tx.font='600 15px Barlow,sans-serif';tx.fillStyle='#a9a395';tx.textAlign='center';NEUTRAL_LABELS.forEach(([n,lo,la])=>tx.fillText(n,(X(lo)-V.x)*V.z,(Y(la)-V.y)*V.z));
+ return ok||force}
+function cityAt(wx,wy){for(let r=0;r<REG.length;r++){const R=REG[r];if(wx<R.bb[0]||wx>R.bb[2]||wy<R.bb[1]||wy>R.bb[3]||!R.cells.length)continue;if(hc.isPointInPath(R.p,wx,wy,'evenodd')){let b=null,bd=1e18;R.cells.forEach(c=>{const d=(C[c.c].x-wx)**2+(C[c.c].y-wy)**2;if(d<bd){bd=d;b=c.c}});return b}}return null}
+function zoomAt(sx,sy,f){const wx=V.x+sx/V.z,wy=V.y+sy/V.z;V.z=clamp(V.z*f,fitZ*.9,24);V.x=wx-sx/V.z;V.y=wy-sy/V.z;applyView()}
+function center(x,y,z){V.z=z;V.x=x-cw/2/z;V.y=y-ch/2/z;applyView()}
+new ResizeObserver(()=>{const ox=V.x+cw/2/V.z,oy=V.y+ch/2/V.z,first=cw===1;fit();sizeCanvas();if(first||!S)center(MW/2,MH/2,fitZ*1.6);else center(ox,oy,V.z)}).observe(box);
+$('#zin').onclick=()=>zoomAt(cw/2,ch/2,1.6);$('#zout').onclick=()=>zoomAt(cw/2,ch/2,1/1.6);$('#zhome').onclick=()=>{if(S&&alive(S.me)){const c=capOf(S.me);center(c.x,c.y,Math.max(V.z,fitZ*4))}};
+const ptr=new Map();let down=null,pinch=null;
+sv.addEventListener('pointerdown',e=>{sv.setPointerCapture(e.pointerId);ptr.set(e.pointerId,[e.clientX,e.clientY]);audioInit();
+ if(ptr.size===1)down={x:e.clientX,y:e.clientY,vx:V.x,vy:V.y,t:e.target,m:false};else if(ptr.size===2){const[a,b]=[...ptr.values()];pinch={d:Math.hypot(a[0]-b[0],a[1]-b[1])||1,z:V.z};if(down)down.m=true}});
+sv.addEventListener('pointermove',e=>{if(!ptr.has(e.pointerId))return;ptr.set(e.pointerId,[e.clientX,e.clientY]);const r=sv.getBoundingClientRect();
+ if(ptr.size>=2&&pinch){const[a,b]=[...ptr.values()];zoomAt((a[0]+b[0])/2-r.left,(a[1]+b[1])/2-r.top,pinch.z*Math.hypot(a[0]-b[0],a[1]-b[1])/pinch.d/V.z)}
+ else if(down){const dx=e.clientX-down.x,dy=e.clientY-down.y;if(Math.abs(dx)+Math.abs(dy)>8)down.m=true;if(down.m){V.x=down.vx-dx/V.z;V.y=down.vy-dy/V.z;applyView()}}});
+const pup=e=>{if(!ptr.has(e.pointerId))return;ptr.delete(e.pointerId);if(ptr.size<2)pinch=null;if(!ptr.size){if(down&&!down.m)tap(down.t,down.x,down.y);down=null}else{const[p]=[...ptr.values()];down={x:p[0],y:p[1],vx:V.x,vy:V.y,t:null,m:true}}};
+sv.addEventListener('pointerup',pup);sv.addEventListener('pointercancel',pup);
+sv.addEventListener('wheel',e=>{e.preventDefault();const r=sv.getBoundingClientRect();zoomAt(e.clientX-r.left,e.clientY-r.top,Math.exp(-e.deltaY*.0015))},{passive:false});
+function tap(el,cx,cy){if(!S||S.over||!el)return;const ue=el.closest('[data-u]');let ce=el.closest('[data-c]');if(!ue&&!ce&&cx!=null){const r=sv.getBoundingClientRect(),i=cityAt(V.x+(cx-r.left)/V.z,V.y+(cy-r.top)/V.z);if(i!=null)ce={dataset:{c:i}}}
+ if(ue){const u=S.u.find(x=>x.id===+ue.dataset.u);if(!u)return;if(u.o===S.me){S.selU=S.selU===u.id?null:u.id;tab='mil';sfx('click')}else{S.selC=u.at!=null?u.at:u.to;S.selU=null;tab='city'}}
+ else if(ce){const i=+ce.dataset.c;if(S.selU!=null){const u=S.u.find(x=>x.id===S.selU);if(u){const err=order(u,i);if(err)toast(err,'bad');else{toast(`${u.k==='army'?'Army':u.k==='fleet'?'Fleet':'Air wing'} ordered to ${C[i].name}`,atWar(S.me,S.c[i].o)?'good':'');S.selU=null;sfx('march')}}}else{S.selC=i;tab='city';sfx('click')}}
+ else S.selU=null;paintCells(true);renderAll()}
+
+// ---------- drawing ----------
+const ICON={army:'<circle cx="-13" cy="-3.5" r="2.6" fill="#fff"/><path d="M-18,6Q-13,-3 -8,6Z" fill="#fff"/>',fleet:'<path d="M-19,1h12l-2,4h-8z M-15,1v-5h3v5" fill="#fff"/>',air:'<path d="M-13,-6v12M-19,-1h12M-16,5h6" stroke="#fff" stroke-width="1.8"/>'};
+function vb(){$('#sv').setAttribute('viewBox',`${V.x} ${V.y} ${cw/V.z} ${ch/V.z}`)}
+function clusters(){const seen=new Set(),out=[];C.forEach(c=>{const o=S.c[c.i].o;if(o==='X'||!alive(o)||seen.has(c.i))return;const L=labelKey(o),q=[c.i],g=[];seen.add(c.i);
+ while(q.length){const i=q.pop();g.push(i);C[i].adj.forEach((t,j)=>{if(t!=='l'||seen.has(j))return;const oj=S.c[j].o;if(oj!=='X'&&alive(oj)&&labelKey(oj)===L){seen.add(j);q.push(j)}})}out.push({L,g})});return out}
+let CL=null;
+function drawCities(){const k=1/V.z,vw=cw/V.z,vh=ch/V.z,mg=60/V.z,inV=(x,y)=>x>V.x-mg&&x<V.x+vw+mg&&y>V.y-mg&&y<V.y+vh+mg;let s='';const far=V.z<fitZ*3,mid=V.z<fitZ*7;
+ C.forEach((c,i)=>{if(!inV(c.x,c.y))return;const st=S.c[i],o=st.o;
+  if(o==='X'){if(!far)s+=`<g transform="translate(${c.x} ${c.y}) scale(${k})" data-c="${i}"><circle r="3" fill="#bbb" stroke="#222"/>${!mid?`<text class="lb" y="15" style="fill:#c9c4b8">${c.name}</text>`:''}</g>`;return}
+  const isCap=alive(o)&&N(o).capI===i;if(far&&!isCap&&!st.sg&&S.selC!==i)return;
+  const r=3+st.lvl*1.2,sel=S.selC===i;
+  s+=`<g transform="translate(${c.x} ${c.y}) scale(${k})" data-c="${i}">${sel?`<circle r="${r+5}" fill="none" stroke="#fff" stroke-width="2"/>`:''}<circle r="${r}" fill="#f3efe4" stroke="${col(o)}" stroke-width="3"/>`
+   +(isCap?`<polygon points="${star(0,-r-6,5,4,1.7)}" fill="#ffd34d" stroke="#000" stroke-width=".7"/>`:'')+(st.blk?`<circle r="${r+7}" fill="none" stroke="#6fb7ff" stroke-width="2" stroke-dasharray="2 3"/>`:'')
+   +(st.sg?`<circle r="${r+3}" fill="none" stroke="#ff5a4a" stroke-width="2.5" stroke-dasharray="3 2"/><rect x="-14" y="${r+3}" width="28" height="4" fill="#3a1a17"/><rect x="-14" y="${r+3}" width="${28*st.hp/hpMax(i)}" height="4" fill="#ff7b6b"/>`:'')
+   +(((isCap&&!far)||!mid||sel)?`<text class="lb" y="${r+(st.sg?20:14)}">${c.name}</text>`:'')+'</g>'});
+ if(V.z<fitZ*6){if(!CL)CL=clusters();CL.forEach(({L,g})=>{if(g.length<(V.z<fitZ*2?3:2))return;let x=0,y=0;g.forEach(i=>{x+=C[i].x;y+=C[i].y});x/=g.length;y/=g.length;if(!inV(x,y))return;const sz=clamp(9+Math.sqrt(g.length)*3.2,10,30);
+  s+=`<text class="nl" transform="translate(${x} ${y+16/V.z}) scale(${k})" style="font-size:${sz}px">${nm(L).toUpperCase()}</text>`})}
+ $('#dc').innerHTML=s}
+function drawUnits(){const k=1/V.z,fr=clamp((performance.now()-lastTick)/(1000/SPD[sp]),0,1),vw=cw/V.z,vh=ch/V.z,mg=60/V.z,inV=(x,y)=>x>V.x-mg&&x<V.x+vw+mg&&y>V.y-mg&&y<V.y+vh+mg;let s='';const far=V.z<fitZ*3;
+ S.u.forEach(u=>{if(u.o!==S.me||u.at!=null)return;const p=pos(u,fr),pts=[p,[C[u.to].x,C[u.to].y],...u.path.map(i=>[C[i].x,C[i].y])];s+=`<polyline class="route" stroke="${u.id===S.selU?'#fff':col(S.me)}" points="${pts.map(q=>q[0].toFixed(1)+','+q[1].toFixed(1)).join(' ')}"/>`});
+ const stack={};
+ S.u.forEach(u=>{let x,y,off=0;if(u.at!=null){x=C[u.at].x;y=C[u.at].y;off=stack[u.at]=(stack[u.at]||0)+1}else[x,y]=pos(u,fr);if(!inV(x,y))return;if(far&&u.o!==S.me&&!(u.at!=null&&S.c[u.at].sg)&&(u.k!=='army'||u.n<8000))return;
+  const sel=u.id===S.selU,hostile=u.at!=null&&atWar(u.o,S.c[u.at].o),dy=u.at!=null?-(14+off*21):0;
+  s+=`<g class="tk" data-u="${u.id}" transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${k})"><g transform="translate(0 ${dy})"><rect x="-22" y="-10" width="44" height="20" rx="4" fill="${col(u.o)}" stroke="${sel?'#fff':hostile?'#ff5a4a':'#0b0d10'}" stroke-width="${sel?3:2}"/>${ICON[u.k]}<text x="5" y="4.5" style="fill:${lum(col(u.o))>.62?'#111':'#fff'}">${u.k==='army'?fmtN(u.n):Math.round(u.n)}</text></g></g>`});
+ $('#du').innerHTML=s}
+const lum=h=>{const n=parseInt(h.slice(1),16);return(.299*(n>>16)+.587*(n>>8&255)+.114*(n&255))/255};
+const pos=(u,f)=>{const t=Math.min(1,u.pt+(u.t-u.pt)*f),A=C[u.from],B=C[u.to];return[A.x+(B.x-A.x)*t,A.y+(B.y-A.y)*t]};
+function drawHint(){const now=Date.now();toasts=toasts.filter(t=>t.until>now).slice(-3);let h='';
+ if(S&&S.selU!=null){const u=S.u.find(x=>x.id===S.selU);if(u)h+=`<div class="good">${u.k==='army'?'Army of '+fmtN(u.n):u.k==='fleet'?'Fleet of '+Math.round(u.n)+' ships':'Air wing of '+Math.round(u.n)+' planes'} selected. Tap a city to send it. Tap it again to cancel.</div>`}
+ h+=toasts.map(t=>`<div class="${t.c}">${t.t}</div>`).join('');$('#hint').innerHTML=h}
+let lastU=0,lastC=0,stale=false;function loop(t){const vd=viewDirty;if(vd){vb();viewDirty=false;lastViewT=t}
+ if(terrDirty){drawTerr(true);terrDirty=false;stale=false}else if(vd){stale=!drawTerr()}else if(stale&&t-lastViewT>170){drawTerr(true);stale=false}
+ else if(ownDirty&&t-lastOwnT>2000){drawTerr(true);ownDirty=false;lastOwnT=t}
+ if(S){if(citiesDirty)CL=null;if(vd||(citiesDirty&&t-lastC>400)){drawCities();lastC=t;citiesDirty=false}if(vd||((timer||dirty)&&t-lastU>70)){drawUnits();lastU=t;dirty=false}}
+ if(toasts.length)drawHint();requestAnimationFrame(loop)}
+
+// ---------- portraits (generic illustrations, not likenesses) ----------
+function portrait(k,cls=''){const z=N(k),L=z.lead,t=L[1].toLowerCase(),h=hash(L[0]),skin=['#e9c7a1','#dcb08a','#c99468','#b47c52'][h%4],hair=['#1b1b1b','#2f2420','#6b6b6b'][h%3];
+ const mon=/emperor|sultan|king/.test(t),gov=/governor/.test(t),com=z.gov==='com',reb=z.rebel;
+ const body=mon?'#5a2d82':gov?'#e8e2d0':com?'#55603a':'#2b2f36',bg=col(k);
+ let hat='';if(mon)hat='<path d="M18,14l4,-7 4,5 4,-7 4,7 4,-5 4,7z" fill="#f4c430" stroke="#7a5a00" stroke-width=".8"/>';
+ else if(gov)hat='<ellipse cx="32" cy="16" rx="16" ry="3" fill="#f2efe6"/><path d="M21,16q11,-12 22,0z" fill="#f2efe6"/><rect x="24" y="13" width="16" height="2" fill="#b49a4a"/>';
+ else if(com||reb)hat='<path d="M19,18q13,-11 26,0z" fill="#4b5530"/><rect x="18" y="17" width="28" height="3" rx="1" fill="#3a4224"/><polygon points="'+star(32,13,5,2.4,1)+'" fill="#d22"/>';
+ return`<svg class="por ${cls}" viewBox="0 0 64 64"><rect width="64" height="64" fill="${bg}"/><rect width="64" height="64" fill="#000" opacity=".25"/><path d="M8,64q2,-18 24,-20q22,2 24,20z" fill="${body}"/>${gov?'<rect x="10" y="50" width="8" height="3" fill="#d4af37"/><rect x="46" y="50" width="8" height="3" fill="#d4af37"/>':''}${!mon&&!gov&&!com&&!reb?'<path d="M28,45l4,12 4,-12z" fill="#7a1f1f"/><path d="M26,44l6,4 6,-4" stroke="#eee" stroke-width="2" fill="none"/>':''}<rect x="28" y="36" width="8" height="9" fill="${skin}"/><ellipse cx="32" cy="27" rx="10" ry="12" fill="${skin}"/><path d="M22,25q2,-12 10,-12q8,0 10,12q-3,-6 -10,-6q-7,0 -10,6z" fill="${hair}"/>${h%5===0?'<rect x="25" y="25" width="6" height="4" rx="2" fill="none" stroke="#222" stroke-width="1"/><rect x="33" y="25" width="6" height="4" rx="2" fill="none" stroke="#222" stroke-width="1"/>':''}${h%3===1?'<path d="M28,33q4,2 8,0" stroke="'+hair+'" stroke-width="1.6" fill="none"/>':''}${hat}</svg>`}
+
+// ---------- panels ----------
+function renderTop(){const me=S.me,z=N(me);$('#tflag').innerHTML=fg(me);$('#tname').textContent=nm(me);$('#tsub').textContent=`${z.lead[0]} · ${fmtD(S.date)}`;
+ const net=income(me)-upkeep(me);
+ $('#stats').innerHTML=[['$'+Math.floor(z.money),(net>=0?'+':'')+net.toFixed(1)+'/d',z.starve||net<0],[fmtN(z.mp),'manpower'],[Math.floor(z.pp),'political'],[Math.round(z.stab)+'%','stability',z.stab<35],[fmtN(troops(me)),'troops'],[Math.round(ships(me)),'ships'],[Math.round(planes(me)),'planes']].map(([v,l,w])=>`<span class="${w?'warn':''}"><b>${v}</b>${l}</span>`).join('')}
+function panel(force){if(!force&&busy>Date.now())return;if(!force&&(tab==='dip'||tab==='news'))return;const me=S.me,z=N(me);let h='';
+ if(tab==='city'){const i=S.selC;if(i==null)h='<p>Tap a city or territory on the map.</p>';else{const c=C[i],st=S.c[i],o=st.o;
+  if(o==='X')h=`<h3>${c.name}</h3><p>Territory outside the game (Tibet, Xinjiang or British Hong Kong). It cannot be entered.</p>`;
+  else{const mine=o===me,here=S.u.filter(u=>u.at===i);
+   h=`<h3>${fg(o)} ${c.name}</h3><p>${nm(o)}${c.cap&&c.o0===o?' · capital':''}${c.port?' · port':''}${st.sg?' · <b style="color:var(--bad)">under siege</b>':''}${st.blk?' · <b style="color:#6fb7ff">blockaded</b>':''}</p>
+   <div class="kv"><span>City level</span><b>${st.lvl} / 5</b><span>Produces</span><b>$${(st.lvl*.15*(c.cap&&c.o0===o?2:1)*trade(c)).toFixed(2)}/day · ${st.lvl*8} men/day</b><span>Walls</span><b>${Math.round(st.hp)} / ${Math.round(hpMax(i))}</b><span>Garrison</span><b>${fmtN(garrison(i))}</b></div><div class="bar"><i style="width:${100*st.hp/hpMax(i)}%"></i></div>`;
+   if(mine)h+=`<div class="g2"><button data-up="${i}" ${st.lvl>=5||z.money<upCost(i)?'disabled':''}>Upgrade city<small>${st.lvl>=5?'Max level':'$'+upCost(i)}</small></button><button data-b="army" data-n="5000" ${z.money<75||z.mp<5000?'disabled':''}>Recruit 5k soldiers<small>$75 · 5k men</small></button><button data-b="army" data-n="1000" ${z.money<15||z.mp<1000?'disabled':''}>Recruit 1k<small>$15 · 1k men</small></button><button data-b="army" data-n="20000" ${z.money<300||z.mp<20000?'disabled':''}>Recruit 20k<small>$300 · 20k men</small></button>
+    <button data-b="fleet" data-n="2" ${!c.port||z.money<120||z.mp<600?'disabled':''}>Build 2 warships<small>${c.port?'$120 · 600 men':'Needs a port'}</small></button><button data-b="air" data-n="10" ${st.lvl<2||z.money<80||z.mp<200?'disabled':''}>Build 10 planes<small>${st.lvl<2?'Needs city level 2':'$80 · 200 men'}</small></button></div>`;
+   here.forEach(u=>h+=`<div class="row"><div>${fg(u.o)} ${u.k==='army'?fmtN(u.n)+' soldiers':u.k==='fleet'?Math.round(u.n)+' warships':Math.round(u.n)+' planes'}<small>${nm(u.o)} · ${friendly(u.o,o)?'defending':'attacking'}</small></div>${u.o===me?`<button data-sel="${u.id}">Select</button>`:''}</div>`)}}}
+ if(tab==='mil'){const my=S.u.filter(u=>u.o===me),u=my.find(x=>x.id===S.selU),where=x=>x.at!=null?(friendly(me,S.c[x.at].o)?'At ':'Attacking ')+C[x.at].name:'Heading to '+C[x.path.length?x.path[x.path.length-1]:x.to].name;
+  if(u)h+=`<h3>${u.k==='army'?'Army · '+fmtN(u.n)+' soldiers':u.k==='fleet'?'Fleet · '+Math.round(u.n)+' warships':'Air wing · '+Math.round(u.n)+' planes'}</h3><p>${where(u)}. Tap a city on the map to send it. ${u.k==='fleet'?'Fleets fight enemy navies, blockade ports and protect troop transports.':u.k==='air'?'Planes support battles within range of their base and fight enemy planes.':'Armies besiege and capture cities.'}</p><div class="g2"><button data-split="${u.id}" ${u.at==null?'disabled':''}>Split in half</button><button data-desel="1">Deselect</button></div>`;
+  else h+='<h3>Armed forces</h3><p>Tap a counter on the map or pick a unit below, then tap a city to send it.</p>';
+  [['army','Armies'],['fleet','Navy'],['air','Air force']].forEach(([kd,t])=>{const L=my.filter(x=>x.k===kd);h+=`<h4>${t}</h4>`;if(!L.length)h+='<p>None. Build them in a city.</p>';
+   L.forEach(x=>h+=`<div class="row"><div>${kd==='army'?fmtN(x.n)+' soldiers':kd==='fleet'?Math.round(x.n)+' warships':Math.round(x.n)+' planes'}<small>${where(x)}</small></div><button data-sel="${x.id}" ${x.id===S.selU?'class="pri"':''}>${x.id===S.selU?'Selected':'Select'}</button></div>`)})}
+ if(tab==='nat'){h=`<h3>${fg(me)} ${nm(me)}</h3><div class="lead">${portrait(me)}<div><b>${z.lead[0]}</b><br><small>${z.lead[1]} · ${z.party}</small><br><small>${GOVN[z.gov]||''}${!z.ind&&z.over?' · subject of '+(z.overK&&alive(z.overK)?nm(z.overK):z.over):''}</small></div></div><button class="full" data-cz="1">Change name, flag, leader or ideology</button>
+  <div class="kv"><span>Stability</span><b style="color:${z.stab<35?'var(--bad)':'inherit'}">${Math.round(z.stab)}%</b><span>Daily budget</span><b>+$${income(me).toFixed(1)} − $${upkeep(me).toFixed(1)} upkeep</b></div><div class="bar"><i style="width:${z.stab}%;background:${z.stab<35?'var(--bad)':'var(--good)'}"></i></div>
+  <p>${z.starve?'<b style="color:var(--bad)">FAMINE: the treasury is empty. Stability is collapsing, troops desert and rebels may rise. Below 12% stability a civil war breaks out.</b>':'War, a big army and an empty treasury lower stability. Below 30% rebels appear; below 12% civil war.'}</p>`;
+  if(ADS){const w=Date.now()<adCdUntil;h+=`<button class="full" data-ad="1" ${w?'disabled':''}>Watch a short ad: +$300 and +20 political power<small>${w?'Available again in '+Math.ceil((adCdUntil-Date.now())/60000)+' min':'Optional bonus'}</small></button>`;let pr=false;try{pr=ADS.privacyRequired()}catch(e){}if(pr)h+='<button class="full" data-privacy="1">Ad privacy settings</button>'}
+  h+=`<h4>AI advisers</h4><p>Let the AI handle parts of your country. You can still give orders yourself.</p><div class="chips">${[['econ','Manage economy','Recruits, builds ships and planes, upgrades cities, researches; keeps a cash reserve'],['stab','Manage stability','Propaganda, eases conscription, demobilises troops in a famine'],['def','Defend my cities','Idle armies march to cities under siege']].map(([k,l,d])=>`<button data-auto="${k}" class="${S.auto[k]?'pri':''}" title="${d}">${S.auto[k]?'✓ ':''}${l}</button>`).join('')}</div>`;
+  h+=`<div class="kv"><span>World tension</span><b style="color:${z.inf>=60?'var(--bad)':'inherit'}">${Math.round(z.inf||0)} / 60</b></div><div class="bar"><i style="width:${Math.min(100,(z.inf||0)/60*100)}%;background:${z.inf>=45?'var(--bad)':'var(--brass)'}"></i></div><p>Declaring wars and conquering cities raises world tension. At 60, nearby nations form a coalition against you.</p>`;
+  if(z.unrestTill>S.day)h+=`<p><b style="color:var(--bad)">Independence refused: riots and strikes (−25% income) for ${z.unrestTill-S.day} more days.</b></p>`;
+  if(!z.ind){const ov=z.overK&&alive(z.overK)?nm(z.overK):z.over;h+=`<button class="pri full" data-req="1" ${z.pp<40||cd(me,'req')?'disabled':''}>Ask ${ov} for independence · 40 PP<small>${cd(me,'req')?'Can ask again in '+cd(me,'req')+' days':'If refused: riots, −25% income and rebels'}</small></button>
+   <button class="red full" data-ind="1" ${z.pp<60?'disabled':''}>Declare independence by force · 60 PP<small>${z.overK&&alive(z.overK)?ov+' will declare war on you':'Colonial loyalists will rise up against you'}</small></button>`}
+  h+=`<button class="full" data-prop="1" ${z.pp<30||z.propTill>S.day?'disabled':''}>Propaganda campaign · 30 PP<small>${z.propTill>S.day?'Active for '+(z.propTill-S.day)+' more days':'+15 stability target for 120 days'}</small></button>`;
+  h+=`<h4>Conscription law</h4><div class="chips">${['Volunteer army','Limited conscription','Extensive conscription'].map((l,i)=>`<button data-law="${i}" ${z.law===i?'class="pri"':''} ${z.law!==i&&(z.pp<50||cd(me,'law'))?'disabled':''}>${l}</button>`).join('')}</div><p>${cd(me,'law')?'Can change again in '+cd(me,'law')+' days. ':''}Changing costs 50 PP. Volunteer: −40% men, +10% money. Extensive: +60% men, −10% money, −10 stability.</p>`;
+  if(z.parties&&z.elecNext!=null&&(z.ind||me==='P')&&z.gov!=='com'){h+=`<h4>Next election: ${fmtD(new Date(D0.getTime()+z.elecNext*864e5))}</h4><p>Campaigning costs 15 PP and raises a party's support (once every 30 days).</p>`;const tot=z.parties.reduce((a,p)=>a+p.s,0);
+   z.parties.forEach((p,i)=>h+=`<div class="row"><div>${p.n}${p.n===z.party?' (ruling)':''}<small>${p.l?'Leader: '+p.l+' · ':''}${(p.s/tot*100).toFixed(0)}% support</small><div class="bar"><i style="width:${p.s/tot*100}%"></i></div></div><button data-camp="${i}" ${z.pp<15||cd(me,'camp')?'disabled':''}>Campaign</button></div>`)}
+  else h+=`<p style="margin-top:12px">${z.gov==='colony'?'Colonies hold no national elections.':z.gov==='com'?'One-party communist state: no elections.':z.gov==='mon'?'Absolute monarchy: no elections.':'No elections under this government.'}</p>`;
+  h+='<h4>Technology</h4>';Object.entries(TECH).forEach(([t,[n,d]])=>{const l=z.tech[t];h+=`<div class="row"><div>${n} ${[0,1,2,3,4].map(q=>`<span class="pip ${q<l?'f':''}"></span>`).join('')}<small>${d}</small></div>${l>=5?'<small>Max</small>':`<button data-tech="${t}" ${z.money<techCost(me,t)?'disabled':''}>$${techCost(me,t)}</button>`}</div>`})}
+ if(tab==='dip'){if(S.chatWith&&alive(S.chatWith)){const k=S.chatWith,o=N(k);S.unread.delete(k);
+   h=`<button data-back="1">← All nations</button><div class="lead">${portrait(k)}<div>${fg(k)} <b>${nm(k)}</b><br><small>${o.lead[0]}, ${o.lead[1]}</small><br><small>Opinion of you: ${Math.round(S.op[k])} · ${atWar(me,k)?'<b style="color:var(--bad)">at war</b>':allied(me,k)?'allied':'at peace'}</small></div></div>
+   <div class="chips"><button data-q="greet">Greet</button><button data-q="improve">Improve relations · 15 PP</button><button data-q="ally">Propose alliance · 25 PP</button><button data-q="trade">Trade deal</button>${atWar(me,k)?'<button data-q="peace">Offer peace</button>':''}<button data-q="demand">Demand a city</button><button data-q="threat">Threaten</button></div>
+   <div class="chat">${(S.chat[k]||[]).map(m=>`<div class="msg ${m.me?'me':'th'}">${esc(m.t).replace(/\n/g,'<br>')}<small>${m.d}</small>${m.acts?`<div class="chips">${m.acts.map(a=>`<button data-act="${a[1]}">${a[0]}</button>`).join('')}</div>`:''}</div>`).join('')||'<p>Write a message to the government of '+nm(k)+'. Mention alliance, peace, trade, relations, a city, or threats.</p>'}</div>
+   <form class="send" id="sendf"><input id="msg" maxlength="200" placeholder="Message to ${nm(k)}…" autocomplete="off"><button class="pri">Send</button></form>`}
+  else{S.chatWith=null;h='<h3>Diplomacy</h3><p>Chat with any government. Only independent nations can justify and declare war; colonies are protected. Allies join each other’s wars.</p>';
+   Object.keys(S.n).filter(k=>k!==me&&alive(k)).forEach(k=>{const o=N(k),j=S.just.find(x=>x.a===me&&x.b===k),jt=S.just.find(x=>x.a===k&&x.b===me);let b='';
+    if(o.overK===me&&!o.ind)b=`<button data-rel="${k}">Release</button><button data-anx="${k}">Annex</button>`;else if(atWar(me,k))b='<small style="color:var(--bad)">At war</small>';else if(allied(me,k))b='<small style="color:var(--good)">Ally</small>';else if(!z.ind)b='';else if(!o.ind)b='<small>Protected</small>';
+    else if(j)b=j.d>0?`<small>Justifying ${j.d}d</small>`:`<button class="red" data-war="${k}">Declare war</button>`;else b=`<button data-just="${k}" ${z.pp<40?'disabled':''}>Justify war · 40 PP</button>`;
+    h+=`<div class="row">${portrait(k,'s')}<div>${fg(k)} <b>${nm(k)}</b>${S.unread.has(k)?' <b style="color:var(--bad)">● new</b>':''}<small>${o.lead[0]} · ${o.ind?(o.rebel?'Rebels':'Independent'):o.overK===me?'Your puppet':o.st} · ${GOVN[o.gov]||''}</small><small>${fmtN(troops(k))} troops · ${owned(k).length} cities · opinion ${Math.round(S.op[k]||0)}${jt?` · <span style="color:var(--bad)">justifying war on you (${jt.d}d)</span>`:''}</small></div><div style="flex:none;display:flex;flex-direction:column;gap:4px;align-items:flex-end"><button data-chat="${k}">Chat</button>${b}</div></div>`})}}
+ if(tab==='news')h='<h3>News</h3>'+S.news.map(n=>`<div class="paper"><small>${n.d}</small><b>${n.title}</b><p>${n.body}</p></div>`).join('')+'<h4>Log</h4><div>'+S.log.map(l=>`<div style="font-size:14px;color:${l.c==='g'?'var(--good)':l.c==='r'?'var(--bad)':'var(--mute)'};padding:2px 0">${l.d} · ${l.t}</div>`).join('')+'</div>';
+ const pn=$('#pnl'),keep=tab==='dip'&&S.chatWith;pn.innerHTML=h;if(keep)pn.scrollTop=pn.scrollHeight;
+ document.querySelectorAll('#tabs button').forEach(b=>{b.classList.toggle('on',b.dataset.t===tab);b.querySelector('i')?.remove();if(b.dataset.t==='dip'&&S.unread.size)b.insertAdjacentHTML('beforeend','<i></i>')})}
+const GOVN={colony:'Colonial government',dem:'Democracy',auth:'Authoritarian',com:'Communist state',mon:'Monarchy',fas:'Fascist state'};
+const IDEO={dem:['Democracy','Elections, +5% money; war hurts stability more','Democratic Party'],com:['Communism','+15% manpower, +5 stability, −5% money, no elections','Communist Party'],fas:['Fascism','+10% attack, +10% manpower, no elections','National Front'],mon:['Monarchy','+8 stability, no elections','Royal Government'],auth:['Authoritarian','+5 stability, no elections','National Unity Government']};
+function openCz(){const me=S.me,z=N(me),cf=z.cflag||{p:'h3',c:['#c8102e','#ffffff','#1f4e9c'],e:'star',ec:'#f4c430'};wasPlaying=wasPlaying||!!timer;clearInterval(timer);timer=null;$('#play').textContent='▶';
+ $('#czc').innerHTML=`<h2 style="font-size:32px">Customise ${esc(nm(me))}</h2>
+ <label class="fld">Country name<input id="czn" maxlength="40" value="${esc(nm(me))}"></label><label class="fld">Leader name<input id="czl" maxlength="40" value="${esc(z.lead[0])}"></label>
+ <label class="fld">Map colour<input id="czk" type="color" value="${col(me)}"></label>
+ <label class="fld">Ideology ${!z.ind?'<small>(only after independence)</small>':cd(me,'ideo')?`<small>(can change in ${cd(me,'ideo')} days)</small>`:'<small>(changing costs 80 PP and −15 stability)</small>'}<select id="czi" ${!z.ind||cd(me,'ideo')?'disabled':''}>${Object.entries(IDEO).map(([k,v])=>`<option value="${k}" ${z.gov===k?'selected':''}>${v[0]}: ${v[1]}</option>`).join('')}${z.gov==='colony'?'<option value="colony" selected>Colonial government</option>':''}</select></label>
+ <label class="fld"><span><input type="checkbox" id="czu" ${z.cflag?'checked':''}> Use my own flag design</span></label>
+ <div class="g2"><label class="fld">Pattern<select id="czp">${[['h2','Two stripes'],['h3','Three stripes'],['v3','Three vertical'],['diag','Diagonal'],['canton','Canton']].map(([v,l])=>`<option value="${v}" ${cf.p===v?'selected':''}>${l}</option>`).join('')}</select></label><label class="fld">Emblem<select id="cze">${[['none','None'],['star','Star'],['crescent','Crescent and star'],['sun','Sun'],['circle','Circle'],['hammer','Hammer and sickle']].map(([v,l])=>`<option value="${v}" ${cf.e===v?'selected':''}>${l}</option>`).join('')}</select></label></div>
+ <div class="chips">${[0,1,2].map(i=>`<label class="fld" style="flex:1">Colour ${i+1}<input type="color" id="czc${i}" value="${cf.c[i]}"></label>`).join('')}<label class="fld" style="flex:1">Emblem<input type="color" id="czec" value="${cf.ec}"></label></div>
+ <div style="display:flex;gap:14px;align-items:center;margin:10px 0"><span id="czv"></span><small style="color:var(--mute)">Preview</small></div>
+ <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="pri" id="czs">Save</button><button id="czx">Cancel</button></div><p id="czerr" style="color:var(--bad)"></p>`;
+ $('#cz').style.display='grid';czPrev()}
+const czFlag=()=>({p:$('#czp').value,c:[0,1,2].map(i=>$('#czc'+i).value),e:$('#cze').value,ec:$('#czec').value});
+function czPrev(){$('#czv').innerHTML=($('#czu').checked?flag(czFlag()):fg(S.me)).replace('class="fl"','class="fl" style="width:90px;height:60px"')}
+$('#cz').addEventListener('input',czPrev);$('#cz').addEventListener('change',czPrev);
+$('#cz').addEventListener('click',e=>{const t=e.target;if(t.id==='czx'){$('#cz').style.display='none';if(wasPlaying)setPlay(true);wasPlaying=false}
+ if(t.id==='czs'){const me=S.me,z=N(me),ig=$('#czi').value;if(ig!==z.gov&&z.ind&&ig!=='colony'){if(z.pp<80){$('#czerr').textContent='You need 80 political power to change ideology.';return}z.pp-=80;z.stab=Math.max(0,z.stab-15);setCd(me,'ideo',365);const old=z.gov;z.gov=ig;z.party=IDEO[ig][2]+' of '+($('#czn').value.trim()||nm(me));
+   if(ig==='dem'){z.parties=[{n:z.party,l:'',s:55,b:'stab'},{n:'Opposition Front',l:'',s:45,b:'money'}];z.elecNext=S.day+365;z.every=4}else z.elecNext=null;
+   Object.keys(S.n).forEach(k=>{if(k!==me&&alive(k))S.op[k]+=N(k).gov===ig?15:N(k).gov===old?-10:-3});news(`${nm(me).toUpperCase()} BECOMES ${IDEO[ig][0].toUpperCase()}`,`${z.lead[0]} proclaims a new political order.`,{k:me})}
+  const n=$('#czn').value.trim(),l=$('#czl').value.trim();if(n&&n!==nm(me))z.cname=n;if(l)z.lead=[l,z.lead[1]];z.ccol=$('#czk').value;z.cflag=$('#czu').checked?czFlag():null;
+  $('#cz').style.display='none';paintCells();renderAll();if(wasPlaying)setPlay(true);wasPlaying=false}});
+$('#tflag').onclick=()=>{if(S&&!S.over)openCz()};
+const esc=s=>s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function renderUI(){if(!S)return;MEMO.clear();renderTop();panel()}function renderAll(){renderUI();drawHint();dirty=true;citiesDirty=true}
+$('#pnl').addEventListener('pointerdown',()=>busy=Date.now()+700);
+$('#pnl').addEventListener('focusin',()=>busy=Date.now()+1e9);$('#pnl').addEventListener('focusout',()=>busy=0);
+$('#tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(b&&S){tab=b.dataset.t;busy=0;panel(true);sfx('click')}});
+$('#pnl').addEventListener('submit',e=>{e.preventDefault();const v=$('#msg').value.trim();if(v&&S.chatWith)talk(S.chatWith,v)});
+$('#pnl').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!S||S.over||b.closest('form'))return;const me=S.me,z=N(me),d=b.dataset;busy=0;sfx('click');
+ if(d.up){const i=+d.up;z.money-=upCost(i);S.c[i].lvl++;S.c[i].hp=Math.min(hpMax(i),S.c[i].hp+250)}
+ if(d.b&&!build(me,S.selC,d.b,+d.n))toast('Not enough money or manpower','bad');
+ if(d.sel){S.selU=+d.sel;tab='mil'}if(d.desel)S.selU=null;
+ if(d.split){const u=S.u.find(x=>x.id===+d.split),n=u&&split(u,.5);if(n)S.selU=n.id}
+ if(d.tech){z.money-=techCost(me,d.tech);z.tech[d.tech]++}
+ if(d.ad&&ADS){try{ADS.showRewarded()}catch(e){}}if(d.privacy&&ADS){try{ADS.privacyOptions()}catch(e){}}if(d.auto){S.auto[d.auto]=!S.auto[d.auto];toast(`${{econ:'Economy',stab:'Stability',def:'City defence'}[d.auto]} adviser ${S.auto[d.auto]?'on':'off'}`,'good')}if(d.ind){z.pp-=60;independence(me)}if(d.req)requestInd(me);if(d.cz)openCz();if(d.rel){independence(d.rel,true)}if(d.anx){const t=d.anx;owned(t).forEach(c=>S.c[c.i].o=me);S.u.forEach(u=>{if(u.o===t)u.o=me});N(t).dead=true;N(me).inf+=8;news(`${nm(me)} annexes ${nm(t)}`,'The puppet government is dissolved.',{k:me});paintCells()}if(d.prop){z.pp-=30;z.propTill=S.day+120}
+ if(d.law&&+d.law!==z.law){z.pp-=50;z.law=+d.law;setCd(me,'law',180);if(z.law===2)z.stab-=5}
+ if(d.camp){z.pp-=15;z.parties[+d.camp].s+=6;setCd(me,'camp',30)}
+ if(d.just){z.pp-=40;S.just.push({a:me,b:d.just,d:30});S.op[d.just]-=30;log(`You begin justifying a war goal against ${nm(d.just)} (30 days).`);chatIn(d.just,'We have learned of your war preparations. This is a grave mistake.')}
+ if(d.war)declare(me,d.war);
+ if(d.chat){S.chatWith=d.chat;tab='dip'}if(d.back)S.chatWith=null;
+ if(d.q)talk(S.chatWith,{greet:'Greetings from '+nm(me)+'.',improve:'We wish to improve relations between our nations.',ally:'We propose a formal alliance.',trade:'We propose a trade agreement.',peace:'We offer peace.',demand:'We demand that you cede a border city to us.',threat:'Submit to our demands, or face our armies.'}[d.q],d.q);
+ if(d.act){const k=S.chatWith,m=(S.chat[k]||[]).find(x=>x.acts&&[...x.acts].some(a=>a[1]===d.act));if(m)m.acts=null;
+  if(d.act.startsWith('coal:')){const[,f,a]=d.act.split(':');if(alive(a)){N(root(me)).fac=f;chatOut(k,'We join the coalition.');grp(me).forEach(g=>{if(!atWar(g,a))S.wars.add(wk(g,a))});news(`${nm(me)} joins the coalition against ${nm(a)}`,'',{k:me})}}
+  if(d.act==='ally'){formFac(me,k);chatOut(k,'We accept your alliance.');news(`${nm(me)} and ${nm(k)} sign an alliance`,'The two governments pledge mutual defence.',{k:me})}
+  if(d.act==='peace'){chatOut(k,'We accept peace.');makePeace(me,k)}if(d.act==='no')chatOut(k,'We decline.')}
+ renderAll();panel(true)});
+let tickBusy=0;function tickSafe(){const a=performance.now();if(a<tickBusy)return;tick();const c=performance.now()-a,per=1000/SPD[sp];if(c>per*.5)tickBusy=performance.now()+c}
+function setPlay(on){clearInterval(timer);timer=on&&S&&!S.over&&$('#md').style.display==='none'?setInterval(tickSafe,1000/SPD[sp]):null;$('#play').textContent=timer?'❚❚':'▶';document.querySelectorAll('[data-sp]').forEach(b=>b.classList.toggle('on',+b.dataset.sp===sp))}
+$('#play').onclick=()=>{audioInit();setPlay(!timer)};document.querySelectorAll('[data-sp]').forEach(b=>b.onclick=()=>{sp=+b.dataset.sp;setPlay(true)});
+$('#ticker').onclick=()=>{if(S){tab='news';panel(true)}};
+
+// ---------- newspaper modal ----------
+let wasPlaying=false;
+function paper(title,body,k,choices,extra){wasPlaying=wasPlaying||!!timer;clearInterval(timer);timer=null;$('#play').textContent='▶';
+ $('#np').innerHTML=`<div class="mast">The Iron Dawn Herald</div><div class="dt">${fmtD(S.date).toUpperCase()} · ${k&&alive(k)?nm(k).toUpperCase():''}</div><div style="display:flex;gap:12px;align-items:flex-start">${k&&alive(k)?fg(k).replace('class="fl"','class="fl" style="width:60px;height:40px"'):''}<h2>${title}</h2></div><p>${body}</p>${extra||''}<div id="npb">${choices?choices.map((c,i)=>`<button data-ch="${i}">${c[0]}</button>`).join(''):'<button data-ch="-1">Continue</button>'}</div>`;
+ $('#md').style.display='grid';$('#np').__ch=choices}
+$('#np').addEventListener('click',e=>{const b=e.target.closest('[data-ch]');if(!b)return;const ch=$('#np').__ch,i=+b.dataset.ch;$('#md').style.display='none';if(ch&&ch[i])ch[i][1]();if(S&&!S.over&&wasPlaying)setPlay(true);wasPlaying=false;renderAll()});
+
+// ---------- audio (original procedural music and effects) ----------
+let LP=null,AC=null,mg=null,fx=null,musicOn=true,mTimer=null,bar=0;
+function audioInit(){if(AC){if(AC.state==='suspended')AC.resume();return}try{AC=new(window.AudioContext||window.webkitAudioContext)()}catch(e){return}
+ mg=AC.createGain();mg.gain.value=musicOn?.11:0;mg.connect(AC.destination);fx=AC.createGain();fx.gain.value=.25;fx.connect(AC.destination);startMusic()}
+function tone(f,t,d,type,g,v,dest){const o=AC.createOscillator(),a=AC.createGain();o.type=type;o.frequency.value=f;a.gain.setValueAtTime(0,t);a.gain.linearRampToValueAtTime(v,t+Math.min(.06,d/4));a.gain.exponentialRampToValueAtTime(.0008,t+d);o.connect(a);a.connect(dest||g);o.start(t);o.stop(t+d+.05)}
+let NB=null;function noise(t,d,v,dest,hp=800){if(!NB){NB=AC.createBuffer(1,AC.sampleRate,AC.sampleRate);const c=NB.getChannelData(0);for(let i=0;i<c.length;i++)c[i]=Math.random()*2-1}
+ const s=AC.createBufferSource(),f=AC.createBiquadFilter(),a=AC.createGain();s.buffer=NB;f.type='highpass';f.frequency.value=hp;a.gain.setValueAtTime(v,t);a.gain.exponentialRampToValueAtTime(.001,t+d);s.connect(f);f.connect(a);a.connect(dest);s.start(t);s.stop(t+d+.05)}
+const PROG=[[50,53,57],[46,50,53],[48,52,55],[45,49,52],[50,53,57],[43,46,50],[45,49,52],[45,48,52]],mf=m=>440*2**((m-69)/12);
+function startMusic(){const beat=60/76;let next=AC.currentTime+.2;
+ mTimer=setInterval(()=>{if(!AC)return;while(next<AC.currentTime+1.2){const ch=PROG[bar%PROG.length],lp=LP||(LP=AC.createBiquadFilter(),LP.type='lowpass',LP.frequency.value=900,LP.connect(mg),LP);
+   ch.forEach(m=>{tone(mf(m),next,beat*4,'sawtooth',null,.05,lp);tone(mf(m+12),next,beat*4,'triangle',null,.03,lp)});
+   [0,2].forEach(b=>tone(mf(ch[0]-12),next+b*beat,beat*1.6,'triangle',mg,.35));
+   for(let b=0;b<4;b++){noise(next+b*beat+(b%2?0:beat*.5),.12,b%2?.12:.05,mg,1500)}
+   if(bar%2===1){const sc=[0,3,5,7,10,12];for(let b=0;b<4;b++)if(Math.random()<.7)tone(mf(ch[0]+12+sc[Math.random()*sc.length|0]),next+b*beat,beat*.9,'square',mg,.035)}
+   next+=beat*4;bar++}},400)}
+function sfx(kind){if(!AC)return;const t=AC.currentTime;
+ if(kind==='click')tone(880,t,.06,'sine',fx,.15);
+ if(kind==='march'){[0,.12,.24].forEach(d=>noise(t+d,.08,.4,fx,400))}
+ if(kind==='news'){for(let i=0;i<5;i++)noise(t+i*.06,.03,.35,fx,2500)}
+ if(kind==='war'){[45,52,57].forEach(m=>tone(mf(m),t,1.4,'sawtooth',fx,.2));noise(t,.6,.5,fx,100)}
+ if(kind==='cap'){[60,64,67,72].forEach((m,i)=>tone(mf(m),t+i*.12,.5,'square',fx,.12))}
+ if(kind==='bad'){[64,60,55].forEach((m,i)=>tone(mf(m),t+i*.18,.6,'triangle',fx,.2))}
+ if(kind==='vote'){[72,76,79].forEach((m,i)=>tone(mf(m),t+i*.15,.8,'sine',fx,.18))}
+ if(kind==='boom'){noise(t,.5,.6,fx,60);tone(60,t,.4,'sine',fx,.4)}}
+$('#mus').onclick=()=>{audioInit();musicOn=!musicOn;if(mg)mg.gain.value=musicOn?.11:0;$('#mus').textContent=musicOn?'Music on':'Music off'};
+
+// ---------- start / end ----------
+// ---------- save / load ----------
+const SK=slot=>'irondawn_save_'+slot,SLOTS=['auto','1','2','3'];
+function lsGet(k){try{return localStorage.getItem(k)}catch(e){return null}}
+function lsSet(k,v){try{localStorage.setItem(k,v);return true}catch(e){return false}}
+function saveInfo(slot){const r=lsGet(SK(slot)+'_meta');if(!r)return null;try{return JSON.parse(r)}catch(e){return null}}
+function saveGame(slot,quiet){if(!S||S.over)return false;
+ const data=JSON.stringify({v:1,uid,S:{...S,date:null,wars:[...S.wars],hist:[...S.hist],unread:[...S.unread]}});
+ const meta={nation:nm(S.me),flag:N(S.me).cflag||(N(S.me).ind?N(S.me).f2||N(S.me).f:N(S.me).f),date:fmtD(S.date),saved:new Date().toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})};
+ const ok=lsSet(SK(slot),data)&&lsSet(SK(slot)+'_meta',JSON.stringify(meta));
+ if(!quiet)toast(ok?`Game saved${slot==='auto'?'':' in slot '+slot}`:'Could not save: this browser blocks storage',ok?'good':'bad');return ok}
+function loadGame(slot){const r=lsGet(SK(slot));if(!r){toast('That save is empty','bad');return}
+ let d;try{d=JSON.parse(r)}catch(e){toast('That save is damaged','bad');return}
+ setPlay(false);S=d.S;uid=d.uid||1;S.wars=new Set(S.wars);S.hist=new Set(S.hist);S.unread=new Set(S.unread||[]);S.date=new Date(D0.getTime()+S.day*864e5);S.selU=null;S.chatWith=null;
+ Object.values(S.n).forEach(z=>{z.capitulating=false});MEMO.clear();CL=null;toasts=[];
+ $('#ov').style.display='none';$('#md').style.display='none';$('#mn').style.display='none';tab='city';paintCells(true);
+ const c=capOf(S.me)||C[S.selC||0];fit();center(c.x,c.y,Math.max(fitZ*4,1.4));renderAll();toast(`Loaded: ${nm(S.me)}, ${fmtD(S.date)}. Press ▶ to continue.`,'good')}
+function slotRows(mode){return SLOTS.filter(sl=>mode==='load'||sl!=='auto').map(sl=>{const m=saveInfo(sl);
+ return`<div class="row">${m?flag(m.flag):'<span class="fl"></span>'}<div><b>${sl==='auto'?'Autosave':'Slot '+sl}</b><small>${m?`${esc(m.nation)} · ${m.date} · saved ${m.saved}`:'Empty'}</small></div>${mode==='save'?`<button data-save="${sl}" class="pri">${m?'Overwrite':'Save'}</button>`:`<button data-load="${sl}" ${m?'':'disabled'}>Load</button>`}</div>`}).join('')}
+let menuWas=false;
+function openMenu(view){if(!$('#mn').style.display||$('#mn').style.display==='none')menuWas=!!timer;setPlay(false);const inGame=S&&!S.over;
+ let h=`<h2 style="font-size:32px">Menu</h2>`;
+ if(view==='save')h+=`<p>Choose a slot. The game also saves itself every month (Autosave).</p>${slotRows('save')}<button class="full" data-mv="main" style="margin-top:10px">Back</button>`;
+ else if(view==='load')h+=`<p>Loading replaces your current game.</p>${slotRows('load')}<button class="full" data-mv="${inGame?'main':'close'}" style="margin-top:10px">Back</button>`;
+ else if(view==='new')h+=`<p>Start a new game? Anything you have not saved will be lost.</p><div class="g2"><button class="red" data-newgo="1">Yes, new game</button><button data-mv="main">Cancel</button></div>`;
+ else h+=`${inGame?`<p>${esc(nm(S.me))} · ${fmtD(S.date)}</p><button class="pri full" data-mv="close">Resume</button><button class="full" data-mv="save">Save game</button>`:''}<button class="full" data-mv="load">Load game</button>${inGame?'<button class="full" data-mv="new">New game</button>':''}`;
+ $('#mnc').innerHTML=h;$('#mn').style.display='grid'}
+function closeMenu(){$('#mn').style.display='none';if(menuWas&&S&&!S.over)setPlay(true);menuWas=false}
+$('#menu').onclick=()=>{audioInit();openMenu('main')};
+$('#mn').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;sfx('click');const d=b.dataset;
+ if(d.mv==='close')closeMenu();else if(d.mv)openMenu(d.mv);
+ if(d.save){saveGame(d.save);openMenu('save')}
+ if(d.load){menuWas=false;loadGame(d.load)}
+ if(d.newgo){menuWas=false;$('#mn').style.display='none';S=null;$('#dc').innerHTML='';$('#du').innerHTML='';$('#md').style.display='none';paintCells(true);start()}});
+function start(){const ks=Object.keys(NATD);$('#card').innerHTML=`<h2>Iron Dawn 1936</h2>${(()=>{const L=SLOTS.map(sl=>[sl,saveInfo(sl)]).filter(x=>x[1]).sort((a,b)=>0);if(!L.length)return'';const a=L.find(x=>x[0]==='auto')||L[0];return`<div class="g2" style="margin:10px 0 4px"><button class="pri" data-cont="${a[0]}">Continue: ${esc(a[1].nation)}<small>${a[1].date}</small></button><button data-loadmenu="1">Load another save</button></div>`})()}<p>1 January 1936, from Istanbul to Sydney. Japan rules Korea, Taiwan and its puppet Manchukuo; China is torn by civil war; Stalin rules the Soviet Union; most of South Asia, South-East Asia and the Middle East belongs to Britain, France, the Netherlands and the United States. Pick a nation.</p>
+ ${GROUPS.map(([g,L])=>`<div class="grp">${g}</div><div class="pick">${L.map(k=>`<button data-n="${k}">${flag(NATD[k].f)}<b>${NATD[k].n}</b><small>${NATD[k].st}</small><small>Leader: ${NATD[k].lead[0]}</small><small>Party: ${NATD[k].party}</small><small>Difficulty: ${NATD[k].diff}</small></button>`).join('')}</div>`).join('')}
+ <ul class="how"><li>Pinch or scroll to zoom, drag to pan. Tap a unit counter (soldier, ship or plane), then tap a city to send it.</li><li>Armies besiege cities. Fleets fight navies, blockade ports and guard troop ships. Planes support battles near their base.</li><li>Colonies and puppets must ask their overlord for independence (40 PP). A refusal brings riots and rebels; you can then break free by force (60 PP), which means war with Japan or a loyalist uprising.</li><li>When a nation surrenders, the winner chooses: annex it, make it a puppet that flies the winner's colours, or take chosen cities. Too much conquest raises world tension and a coalition forms against you.</li><li>Tap your flag at the top to rename your country, design a new flag, or change ideology.</li><li>Justify a war goal (40 PP, 30 days) to declare war. Chat with any government in Diplomacy: alliances, peace, trade, threats.</li><li>Elections use the real parties of the time. Watch stability: empty treasury means famine, rebels and civil war.</li></ul>
+ <p style="font-size:13px">Alternate history. Leaders and parties are real figures and organisations of the era; portraits are generic illustrations, not likenesses.</p>`;$('#ov').style.display='grid'}
+function end(win){S.over=true;setPlay(false);adBreak();$('#card').innerHTML=`<h2>${win?'Victory':'Defeat'}</h2><p>${win?`On ${fmtD(S.date)} ${nm(S.me)} and its allies rule the world from Europe to the Pacific.`:`${nm(S.me)} capitulated on ${fmtD(S.date)}.`}</p><div class="g2"><button class="pri" data-again="1">New game</button><button data-loadmenu="1">Load a save</button></div>`;$('#ov').style.display='grid'}
+$('#card').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;audioInit();if(b.dataset.n)newGame(b.dataset.n);if(b.dataset.cont)loadGame(b.dataset.cont);if(b.dataset.loadmenu)openMenu('load');if(b.dataset.again){S=null;$('#dc').innerHTML='';$('#du').innerHTML='';paintCells();start()}if(b.dataset.retry)location.reload()});
+document.addEventListener('keydown',e=>{if(e.code==='Space'&&S&&e.target===document.body){e.preventDefault();setPlay(!timer)}});
+// load real coastlines (Apache ECharts world map data)
+function fail(){$('#card').innerHTML='<h2>Iron Dawn 1936</h2><p>The world map data could not be downloaded. Check your internet connection.</p><button class="pri" data-retry="1">Try again</button>'}
+function load(srcs){if(window.__GEO){try{buildMap(window.__GEO);paintCells();start();$('#ticker').innerHTML='<span>NEWS</span>Choose a nation to begin.'}catch(e){console.error(e);fail()}return}
+ if(!srcs.length)return fail();const s=document.createElement('script');s.src=srcs[0];s.onload=()=>load(window.__GEO?[]:srcs.slice(1));s.onerror=()=>load(srcs.slice(1));document.head.appendChild(s)}
+load(['https://cdn.jsdelivr.net/npm/echarts@4.9.0/map/js/world.js','https://unpkg.com/echarts@4.9.0/map/js/world.js']);
+requestAnimationFrame(loop);
+}
+</script>
+</body></html>
