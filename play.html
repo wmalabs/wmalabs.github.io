@@ -78,7 +78,7 @@ button:disabled{opacity:.4;cursor:default}button.pri{background:var(--brass);col
     <canvas id="tc"></canvas><svg id="sv"><g id="dc"></g><g id="du"></g></svg>
     <div class="hint" id="hint"></div>
     <div class="mapui"><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">−</button><button id="zhome" aria-label="Go to capital" style="font-size:16px">★</button></div>
-    <div class="ticker" id="ticker"><span>NEWS</span>Loading the map of the Asia-Pacific…</div>
+    <div class="ticker" id="ticker"><span>NEWS</span>Loading the map of the world…</div>
   </div>
   <aside class="side">
     <div class="tabs" id="tabs"><button data-t="city" class="on">City</button><button data-t="mil">Military</button><button data-t="nat">Nation</button><button data-t="dip">Diplomacy</button><button data-t="news">News</button></div>
@@ -759,7 +759,7 @@ function applyView(){V.z=clamp(V.z,fitZ*.9,30);const vw=cw/V.z,vh=ch/V.z;V.x=cla
 const tc=$('#tc'),tx=tc.getContext('2d'),hc=document.createElement('canvas').getContext('2d');let DPR=1;
 function sizeCanvas(){DPR=Math.min(2,window.devicePixelRatio||1);tc.width=Math.round(cw*DPR);tc.height=Math.round(ch*DPR);TC=null;terrDirty=true}
 let TCv=document.createElement('canvas'),TC=null,lastViewT=0,ownDirty=false,lastOwnT=0;
-function renderCache(){const D=Math.min(DPR,1.5),z=V.z,vw=cw/z,vh=ch/z,x0=V.x-vw*.5,y0=V.y-vh*.5,x1=x0+vw*2,y1=y0+vh*2,W=Math.ceil(vw*2*z*D),H=Math.ceil(vh*2*z*D);
+function renderCache(){const D=Math.min(DPR,1.25),z=V.z,vw=cw/z,vh=ch/z,x0=V.x-vw*.3,y0=V.y-vh*.3,x1=x0+vw*1.6,y1=y0+vh*1.6,W=Math.ceil(vw*1.6*z*D),H=Math.ceil(vh*1.6*z*D);
  if(TCv.width!==W||TCv.height!==H){TCv.width=W;TCv.height=H}const g=TCv.getContext('2d');g.setTransform(1,0,0,1,0,0);g.fillStyle='#183445';g.fillRect(0,0,W,H);TC={x0,y0,x1,y1,z,D};if(!REG.length)return;
  const zz=z*D,px=D/zz;g.setTransform(zz,0,0,zz,-x0*zz,-y0*zz);
  g.strokeStyle='rgba(255,255,255,.05)';g.lineWidth=px;g.beginPath();for(let lo=-20;lo<=180;lo+=10){g.moveTo(X(lo),y0);g.lineTo(X(lo),y1)}for(let la=70;la>=-40;la-=10){g.moveTo(x0,Y(la));g.lineTo(x1,Y(la))}g.stroke();
@@ -813,13 +813,15 @@ function drawCities(){const k=1/V.z,vw=cw/V.z,vh=ch/V.z,mg=60/V.z,inV=(x,y)=>x>V
  if(V.z<fitZ*6){if(!CL)CL=clusters();CL.forEach(({L,g})=>{if(g.length<(V.z<fitZ*2?3:2))return;let x=0,y=0;g.forEach(i=>{x+=C[i].x;y+=C[i].y});x/=g.length;y/=g.length;if(!inV(x,y))return;const sz=clamp(9+Math.sqrt(g.length)*3.2,10,30);
   s+=`<text class="nl" transform="translate(${x} ${y+16/V.z}) scale(${k})" style="font-size:${sz}px">${nm(L).toUpperCase()}</text>`})}
  $('#dc').innerHTML=s}
+function inViewU(u){const vw=cw/V.z,vh=ch/V.z;const x=C[u.to].x,y=C[u.to].y;return x>V.x-200/V.z&&x<V.x+vw+200/V.z&&y>V.y-200/V.z&&y<V.y+vh+200/V.z}
 function drawUnits(){const k=1/V.z,fr=clamp((performance.now()-lastTick)/(1000/SPD[sp]),0,1),vw=cw/V.z,vh=ch/V.z,mg=60/V.z,inV=(x,y)=>x>V.x-mg&&x<V.x+vw+mg&&y>V.y-mg&&y<V.y+vh+mg;let s='';const far=V.z<fitZ*3;
  S.u.forEach(u=>{if(u.o!==S.me||u.at!=null)return;const p=pos(u,fr),pts=[p,[C[u.to].x,C[u.to].y],...u.path.map(i=>[C[i].x,C[i].y])];s+=`<polyline class="route" stroke="${u.id===S.selU?'#fff':col(S.me)}" points="${pts.map(q=>q[0].toFixed(1)+','+q[1].toFixed(1)).join(' ')}"/>`});
- const stack={};
- S.u.forEach(u=>{let x,y,off=0;if(u.at!=null){x=C[u.at].x;y=C[u.at].y;off=stack[u.at]=(stack[u.at]||0)+1}else[x,y]=pos(u,fr);if(!inV(x,y))return;if(far&&u.o!==S.me&&!(u.at!=null&&S.c[u.at].sg)&&(u.k!=='army'||u.n<8000))return;
+ const stack={},agg={},list=[];S.u.forEach(u=>{if(u.at!=null&&u.o!==S.me){const key=u.at+'|'+u.o+'|'+u.k;if(agg[key]){agg[key].n+=u.n;return}agg[key]={...u};list.push(agg[key]);return}list.push(u)});
+ list.forEach(u=>{let x,y,off=0;if(u.at!=null){x=C[u.at].x;y=C[u.at].y;off=stack[u.at]=(stack[u.at]||0)+1}else[x,y]=pos(u,fr);if(!inV(x,y))return;if(far&&u.o!==S.me&&!(u.at!=null&&S.c[u.at].sg)&&(u.k!=='army'||u.n<8000))return;
   const sel=u.id===S.selU,hostile=u.at!=null&&atWar(u.o,S.c[u.at].o),dy=u.at!=null?-(14+off*21):0;
   s+=`<g class="tk" data-u="${u.id}" transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${k})"><g transform="translate(0 ${dy})"><rect x="-22" y="-10" width="44" height="20" rx="4" fill="${col(u.o)}" stroke="${sel?'#fff':hostile?'#ff5a4a':'#0b0d10'}" stroke-width="${sel?3:2}"/>${ICON[u.k]}<text x="5" y="4.5" style="fill:${lum(col(u.o))>.62?'#111':'#fff'}">${u.k==='army'?fmtN(u.n):Math.round(u.n)}</text></g></g>`});
- $('#du').innerHTML=s}
+ if(s!==lastDU){$('#du').innerHTML=s;lastDU=s}}
+let lastDU='';
 const lum=h=>{const n=parseInt(h.slice(1),16);return(.299*(n>>16)+.587*(n>>8&255)+.114*(n&255))/255};
 const pos=(u,f)=>{const t=Math.min(1,u.pt+(u.t-u.pt)*f),A=C[u.from],B=C[u.to];return[A.x+(B.x-A.x)*t,A.y+(B.y-A.y)*t]};
 function drawHint(){const now=Date.now();toasts=toasts.filter(t=>t.until>now).slice(-3);let h='';
@@ -827,8 +829,8 @@ function drawHint(){const now=Date.now();toasts=toasts.filter(t=>t.until>now).sl
  h+=toasts.map(t=>`<div class="${t.c}">${t.t}</div>`).join('');$('#hint').innerHTML=h}
 let lastU=0,lastC=0,stale=false;function loop(t){const vd=viewDirty;if(vd){vb();viewDirty=false;lastViewT=t}
  if(terrDirty){drawTerr(true);terrDirty=false;stale=false}else if(vd){stale=!drawTerr()}else if(stale&&t-lastViewT>170){drawTerr(true);stale=false}
- else if(ownDirty&&t-lastOwnT>2000){drawTerr(true);ownDirty=false;lastOwnT=t}
- if(S){if(citiesDirty)CL=null;if(vd||(citiesDirty&&t-lastC>400)){drawCities();lastC=t;citiesDirty=false}if(vd||((timer||dirty)&&t-lastU>70)){drawUnits();lastU=t;dirty=false}}
+ else if(ownDirty&&t-lastOwnT>3500){drawTerr(true);ownDirty=false;lastOwnT=t}
+ if(S){if(citiesDirty)CL=null;if(vd||(citiesDirty&&t-lastC>400)){drawCities();lastC=t;citiesDirty=false}if(vd||((timer||dirty)&&t-lastU>(S.u.some(u=>u.at==null&&inViewU(u))?90:300))){drawUnits();lastU=t;dirty=false}}
  if(toasts.length)drawHint();requestAnimationFrame(loop)}
 
 // ---------- portraits (generic illustrations, not likenesses) ----------
