@@ -740,7 +740,7 @@ function coalitions(){Object.keys(S.n).forEach(a=>{const z=N(a);if(!alive(a)||z.
  if(cand.includes(S.me))chatIn(ai[0],`A coalition is forming against ${nm(a)}. Will you join us?`,[['Join the coalition','coal:'+f+':'+a],['Stay out','no']]);
  if(ai.length&&!warBlock(ai[0],a))declare(ai[0],a,true,true)})}
 // ---------- chat diplomacy ----------
-function chatIn(k,t,acts){(S.chat[k]=S.chat[k]||[]).push({me:0,t,acts,d:fmtD(S.date)});if(!(tab==='dip'&&S.chatWith===k))S.unread.add(k);sfx('news');if(tab==='dip')panel(true)}
+function chatIn(k,t,acts){(S.chat[k]=S.chat[k]||[]).push({me:0,t,acts,d:fmtD(S.date)});if(S.chat[k].length>40)S.chat[k].splice(0,S.chat[k].length-40);if(!(tab==='dip'&&S.chatWith===k))S.unread.add(k);sfx('news');if(tab==='dip')panel(true)}
 function chatOut(k,t){(S.chat[k]=S.chat[k]||[]).push({me:1,t,d:fmtD(S.date)})}
 function strength(k){return grp(k).reduce((s,x)=>s+troops(x)+ships(x)*400+planes(x)*60,0)}
 function reply(k,intent){const z=N(k),me=S.me,M=N(me),op=S.op[k],sig=`— Foreign Ministry of ${nm(k)}`;let r='';
@@ -981,7 +981,7 @@ let NB=null;function noise(t,d,v,dest,hp=800){if(!NB){NB=AC.createBuffer(1,AC.sa
  const s=AC.createBufferSource(),f=AC.createBiquadFilter(),a=AC.createGain();s.buffer=NB;f.type='highpass';f.frequency.value=hp;a.gain.setValueAtTime(v,t);a.gain.exponentialRampToValueAtTime(.001,t+d);s.connect(f);f.connect(a);a.connect(dest);s.start(t);s.stop(t+d+.05)}
 const PROG=[[50,53,57],[46,50,53],[48,52,55],[45,49,52],[50,53,57],[43,46,50],[45,49,52],[45,48,52]],mf=m=>440*2**((m-69)/12);
 function startMusic(){const beat=60/76;let next=AC.currentTime+.2;
- mTimer=setInterval(()=>{if(!AC)return;while(next<AC.currentTime+1.2){const ch=PROG[bar%PROG.length],lp=LP||(LP=AC.createBiquadFilter(),LP.type='lowpass',LP.frequency.value=900,LP.connect(mg),LP);
+ mTimer=setInterval(()=>{if(!AC)return;if(next<AC.currentTime)next=AC.currentTime+.1;if(!musicOn||document.hidden){next=AC.currentTime+.5;return}while(next<AC.currentTime+1.2){const ch=PROG[bar%PROG.length],lp=LP||(LP=AC.createBiquadFilter(),LP.type='lowpass',LP.frequency.value=900,LP.connect(mg),LP);
    ch.forEach(m=>{tone(mf(m),next,beat*4,'sawtooth',null,.05,lp);tone(mf(m+12),next,beat*4,'triangle',null,.03,lp)});
    [0,2].forEach(b=>tone(mf(ch[0]-12),next+b*beat,beat*1.6,'triangle',mg,.35));
    for(let b=0;b<4;b++){noise(next+b*beat+(b%2?0:beat*.5),.12,b%2?.12:.05,mg,1500)}
