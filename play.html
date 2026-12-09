@@ -1006,7 +1006,8 @@ function tick(){
   S.u=S.u.filter(u=>{if(u.n>=(u.k==='army'?100:1))return true;if(u.o===S.me)log(`Your ${u.k==='army'?'army':u.k==='fleet'?'fleet':'air wing'} was destroyed near ${C[i].name}.`,'r');return false});
   if(!S.u.some(a=>a.k==='army'&&a.at===i&&friendly(a.o,o))&&c.hp<=0){const w=S.u.filter(a=>a.k==='army'&&a.at===i&&atWar(a.o,o)).sort((x,y)=>y.n-x.n)[0];if(w)capture(i,w.o)}});
  S.c.forEach((c,i)=>{if(!c.sg&&c.o!=='X')c.hp=Math.min(hpMax(i),c.hp+hpMax(i)*.02)});
- if(S.day%3===0)for(const i in FXA){const f=FXA[i],ii=+i;for(let q=FXQ.length-1;q>=0;q--)if(FXQ[q].i===ii)FXQ.splice(q,1);if(f.m>=50)FXQ.push({i:ii,v:f.m,me:1,t:performance.now()});if(f.e>=50)FXQ.push({i:ii,v:f.e,me:0,t:performance.now()});delete FXA[i]}if(FXQ.length>60)FXQ.splice(0,FXQ.length-60);
+ try{nukeDay();aiBomb()}catch(e){console.error(e)}
+  if(S.day%3===0)for(const i in FXA){const f=FXA[i],ii=+i;for(let q=FXQ.length-1;q>=0;q--)if(FXQ[q].i===ii)FXQ.splice(q,1);if(f.m>=50)FXQ.push({i:ii,v:f.m,me:1,t:performance.now()});if(f.e>=50)FXQ.push({i:ii,v:f.e,me:0,t:performance.now()});delete FXA[i]}if(FXQ.length>60)FXQ.splice(0,FXQ.length-60);
  const ks=Object.keys(S.n);ks.forEach((k,j)=>{if(k!==S.me&&alive(k)&&(S.day+j)%(atWar(k,S.me)||allied(k,S.me)?3:6)===0)ai(k)});
  if(alive(S.me)){const A=S.auto;if(A.econ&&S.day%4===1)aiEcon(S.me,true);if(A.stab&&S.day%6===2)aiStab(S.me,true);if(A.def&&S.day%3===0)aiArmies(S.me,true)}
  if(S.day%30===0){fixSubs();aiDiplo();coalitions();saveGame('auto',true)}
@@ -1028,7 +1029,7 @@ function aiEcon(k,player){const z=N(k),cap=capOf(k);if(!cap)return;const foes=wa
  if(troops(k)<want&&z.mp>=1000&&z.money>=15+(player?reserve:0)&&!z.starve&&(income(k)-upkeep(k)>(player?.3:-99)||(player&&foes.length&&z.money>upkeep(k)*120+60))){const n=Math.min(5,Math.floor(z.mp/1000),Math.floor((z.money-(player?reserve:0))/15))*1000;if(n>0){const fr=mine.filter(c=>isFront(c.i,k)).sort((a,b)=>garrison(a.i)-garrison(b.i))[0];build(k,(fr||cap).i,'army',n)}}
  else if(afford){const ports=mine.filter(c=>c.port);if(ports.length&&ships(k)<mine.length*.8&&z.money>200+reserve)build(k,(cap.port?cap:ports[0]).i,'fleet',2);
   else if(planes(k)<mine.length*2.5&&z.money>150+reserve){const ac=mine.filter(c=>S.c[c.i].lvl>=2).sort((a,b)=>(isFront(b.i,k)?1:0)-(isFront(a.i,k)?1:0))[0];if(ac)build(k,ac.i,'air',10)}
-  else{const c=mine.filter(c=>S.c[c.i].lvl<5).sort((a,b)=>upCost(a.i)-upCost(b.i))[0];if(c&&z.money>=upCost(c.i)+40+reserve){z.money-=upCost(c.i);S.c[c.i].lvl++;if(player)log(`Advisers upgraded ${c.name}.`)}
+  else{const c=mine.filter(c=>S.c[c.i].lvl<5&&!(S.c[c.i].rad>S.day)).sort((a,b)=>upCost(a.i)-upCost(b.i))[0];if(c&&z.money>=upCost(c.i)+40+reserve){z.money-=upCost(c.i);S.c[c.i].lvl++;if(player)log(`Advisers upgraded ${c.name}.`)}
    const t=Object.keys(TECH).filter(t=>z.tech[t]<5).sort((a,b)=>z.tech[a]-z.tech[b])[0];if(t&&z.money>techCost(k,t)*2+reserve){z.money-=techCost(k,t);z.tech[t]++;if(player)log(`Advisers researched ${TECH[t][0]}.`)}}}}
 function aiStab(k,player){const z=N(k);
  if(z.pp>=30&&z.stab<(player?55:45)&&!(z.propTill>S.day)){z.pp-=30;z.propTill=S.day+120;if(player)log('Advisers launched a propaganda campaign.','g')}
@@ -1149,7 +1150,7 @@ sv.addEventListener('pointerup',pup);sv.addEventListener('pointercancel',pup);
 sv.addEventListener('wheel',e=>{e.preventDefault();const r=sv.getBoundingClientRect();zoomAt(e.clientX-r.left,e.clientY-r.top,Math.exp(-e.deltaY*.0015))},{passive:false});
 function tap(el,cx,cy){if(!S||S.over||!el)return;const ue=el.closest('[data-u]');let ce=el.closest('[data-c]');if(!ue&&!ce&&cx!=null){const r=sv.getBoundingClientRect(),i=cityAt(V.x+(cx-r.left)/V.z,V.y+(cy-r.top)/V.z);if(i!=null)ce={dataset:{c:i}}}
  if(ue){const u=S.u.find(x=>x.id===+ue.dataset.u);if(!u)return;if(u.o===S.me){S.selU=S.selU===u.id?null:u.id;tab='mil';sfx('click')}else{S.selC=u.at!=null?u.at:u.to;S.selU=null;tab='city'}}
- else if(ce){const i=+ce.dataset.c;if(S.selU!=null){const u=S.u.find(x=>x.id===S.selU);if(u){const err=order(u,i);if(err)toast(err,'bad');else{toast(`${u.k==='army'?'Army':u.k==='fleet'?'Fleet':'Air wing'} ordered to ${C[i].name}`,atWar(S.me,S.c[i].o)?'good':'');S.selU=null;sfx('march')}}}else{S.selC=i;tab='city';sfx('click')}}
+ else if(ce){const i=+ce.dataset.c;if(S.strike){const sk=S.strike,u=S.u.find(x=>x.id===sk.id);S.strike=null;if(u){const err=strike(u,i,sk.m);if(err)toast(err,'bad')}}else if(S.selU!=null){const u=S.u.find(x=>x.id===S.selU);if(u){const err=order(u,i);if(err)toast(err,'bad');else{toast(`${u.k==='army'?'Army':u.k==='fleet'?'Fleet':'Air wing'} ordered to ${C[i].name}`,atWar(S.me,S.c[i].o)?'good':'');S.selU=null;sfx('march')}}}else{S.selC=i;tab='city';sfx('click')}}
  else S.selU=null;paintCells();renderAll()}
 
 // ---------- drawing ----------
@@ -1178,8 +1179,9 @@ function drawUnits(){const k=1/V.z,fr=clamp((performance.now()-lastTick)/(1000/S
  list.forEach(u=>{let x,y,off=0;if(u.at!=null){x=C[u.at].x;y=C[u.at].y;off=stack[u.at]=(stack[u.at]||0)+1}else[x,y]=pos(u,fr);if(!inV(x,y))return;
   const sel=u.id===S.selU,hostile=u.at!=null&&atWar(u.o,S.c[u.at].o),dy=u.at!=null?-(14+off*21):0;
   s+=`<g class="tk" data-u="${u.id}" transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${k})"><g transform="translate(0 ${dy})"><rect x="-22" y="-10" width="44" height="20" rx="4" fill="${col(u.o)}" stroke="${sel?'#fff':hostile?'#ff5a4a':'#0b0d10'}" stroke-width="${sel?3:2}"/>${ICON[u.k]}<text x="5" y="4.5" style="fill:${lum(col(u.o))>.62?'#111':'#fff'}">${u.k==='army'?fmtN(u.n):Math.round(u.n)}</text></g></g>`});
- const now=performance.now();for(let q=FXQ.length-1;q>=0;q--){const f=FXQ[q],age=now-f.t;if(age>1500){FXQ.splice(q,1);continue}const c=C[f.i];if(!inV(c.x,c.y))continue;const a=1-age/1500;
-  s+=`<g transform="translate(${c.x.toFixed(1)} ${c.y.toFixed(1)}) scale(${k})" style="pointer-events:none;opacity:${a.toFixed(2)}"><text x="${f.me?-30:30}" y="${(4-age/40).toFixed(1)}" text-anchor="${f.me?'end':'start'}" style="font:700 15px Barlow,sans-serif;fill:${f.me?'#ff6b5a':'#ffe08a'};stroke:#000;stroke-width:3px;paint-order:stroke">☠ −${fmtN(f.v)}</text></g>`}
+ const now=performance.now();for(let q=FXQ.length-1;q>=0;q--){const f=FXQ[q],age=now-f.t,life=f.big?3200:1500;if(age>life){FXQ.splice(q,1);continue}const c=C[f.i];if(!inV(c.x,c.y))continue;const a=1-age/life;
+  if(f.big){const r=(8+age/18).toFixed(1);s+=`<g transform="translate(${c.x.toFixed(1)} ${c.y.toFixed(1)}) scale(${k})" style="pointer-events:none;opacity:${a.toFixed(2)}"><circle r="${r}" fill="rgba(255,190,60,.35)" stroke="#fff3b0" stroke-width="3"/><circle r="${(r*.45).toFixed(1)}" fill="#fff6d0"/><text y="-${(+r+6).toFixed(1)}" text-anchor="middle" style="font:800 20px Barlow,sans-serif;fill:#ffe08a;stroke:#000;stroke-width:3px;paint-order:stroke">☢ −${fmtN(f.v)}</text></g>`;continue}
+  s+=`<g transform="translate(${c.x.toFixed(1)} ${c.y.toFixed(1)}) scale(${k})" style="pointer-events:none;opacity:${a.toFixed(2)}"><text x="${f.me?-30:30}" y="${(4-age/40).toFixed(1)}" text-anchor="${f.me?'end':'start'}" style="font:700 15px Barlow,sans-serif;fill:${f.me?'#ff6b5a':'#ffe08a'};stroke:#000;stroke-width:3px;paint-order:stroke">${f.ic||'☠'} −${fmtN(f.v)}</text></g>`}
  if(s!==lastDU){$('#du').innerHTML=s;lastDU=s}}
 let lastDU='';const FXA={},FXQ=[];
 const lum=h=>{const n=parseInt(h.slice(1),16);return(.299*(n>>16)+.587*(n>>8&255)+.114*(n&255))/255};
@@ -1207,18 +1209,96 @@ function portrait(k,cls=''){const z=N(k),L=z.lead,t=L[1].toLowerCase(),h=hash(L[
 function renderTop(){const me=S.me,z=N(me);$('#tflag').innerHTML=fg(me);$('#tname').textContent=nm(me);$('#tsub').textContent=`${z.lead[0]} · ${fmtD(S.date)}`;
  const net=income(me)-upkeep(me);
  $('#stats').innerHTML=[['$'+Math.floor(z.money),(net>=0?'+':'')+net.toFixed(1)+'/d',z.starve||net<0],[fmtN(z.mp),'manpower'],[Math.floor(z.pp),'political'],[Math.round(z.stab)+'%','stability',z.stab<35],[fmtN(troops(me)),'troops'],[Math.round(ships(me)),'ships'],[Math.round(planes(me)),'planes']].map(([v,l,w])=>`<span class="${w?'warn':''}"><b>${v}</b>${l}</span>`).join('')}
+// ---------- bombers & nuclear weapons ----------
+const NUKE_YEAR=1942,NUKE_RES=1100,NUKE_DAYS=540,NUKE_COST=900,NUKE_BUILD=30;
+const dist2=(a,b)=>Math.hypot(C[a].x-C[b].x,C[a].y-C[b].y);
+const airPow=k=>1+.12*(N(k).tech.air||0);
+const isNuc=k=>{const z=N(k);return !!(z&&(z.nkOk||z.nk>0))};
+const missiles=()=>S.date.getFullYear()>=1960;
+function strike(u,t,m){const me=u.o,o=S.c[t].o,z=N(me);
+ if(u.at==null)return'Land the air wing at a base first';
+ if(o==='X'||!atWar(me,o))return`You are not at war with ${nm(o)}`;
+ const far=dist2(u.at,t);
+ if(m==='nuke'){if(!(z.nk>0))return'You have no atomic bombs. Build one in the Nation tab.';
+  if(far>620&&!missiles())return'Too far for the bombers (max range). Missiles with unlimited range arrive in 1960.';
+  z.nk--;nuke(me,t);return null}
+ if(far>620)return'Too far for the bombers (max range)';
+ if((u.cd||0)>S.day)return`This air wing is rearming: ${u.cd-S.day} more days`;
+ if(u.n<5)return'You need at least 5 planes for a bombing raid';
+ const G=new Set(grp(o));G.add(o);
+ const ef=S.u.filter(x=>x.k==='air'&&x.at!=null&&G.has(x.o)&&dist2(x.at,t)<=620).reduce((s,x)=>s+x.n*airPow(x.o),0);
+ const my=u.n*airPow(me),loss=Math.min(.6,ef/(ef+my+1)*.5+.03),lost=Math.max(0,Math.round(u.n*loss));u.n-=lost;
+ const pw=u.n*airPow(me),st=S.c[t],f=Math.min(.25,pw/400);let killed=0,ships=0;
+ st.hp=Math.max(0,st.hp-pw*25);
+ S.u.forEach(x=>{if(x.at!==t||!G.has(x.o))return;if(x.k==='army'){const d=Math.round(x.n*f);x.n-=d;killed+=d}else if(x.k==='fleet'){const d=x.n*f*.5;x.n-=d;ships+=d}else{x.n-=x.n*f*.4}});
+ S.u=S.u.filter(x=>x.n>=1||x.o===me&&x===u);
+ let lv='';if(pw>=30&&st.lvl>1&&Math.random()<.3){st.lvl--;lv=` The city drops to level ${st.lvl}.`}
+ N(o).stab=Math.max(0,N(o).stab-1.5);u.cd=S.day+7;MEMO.clear();
+ FXQ.push({i:t,v:killed,me:0,ic:'💥',t:performance.now()});sfx('boom');
+ const msg=`Bombing raid on ${C[t].name}: ${fmtN(killed)} enemy soldiers killed${ships>=1?', '+Math.round(ships)+' warships sunk':''}, walls damaged. You lost ${lost} planes.${lv}`;
+ if(me===S.me){toast(msg,'good');log(msg,'g')}
+ if(u.n<1)S.u=S.u.filter(x=>x!==u);
+ return null}
+function nuke(a,t,silent){MEMO.clear();const st=S.c[t],o=st.o,cn=C[t].name;let killed=0;
+ S.u.forEach(x=>{if(x.at===t){const d=x.n*.9;if(x.k==='army')killed+=Math.round(d);x.n-=d}});S.u=S.u.filter(x=>x.n>=1);
+ const civ=st.lvl*45000+Math.round(Math.random()*20000);
+ st.lvl=1;st.hp=0;st.rad=S.day+365;
+ const zo=N(o);zo.stab=Math.max(0,zo.stab-25);zo.mp=Math.max(0,zo.mp*.8);
+ const za=N(a);za.inf=(za.inf||0)+30;
+ if(a===S.me){za.stab=Math.max(0,za.stab-(za.gov==='dem'?8:3));Object.keys(S.n).forEach(k=>{if(k!==a&&alive(k))S.op[k]=(S.op[k]||0)-(k===o?60:N(k).gov==='dem'?25:12)})}
+ if(o===S.me)Object.keys(S.n).forEach(k=>{if(k!==a&&alive(k)&&!atWar(k,S.me))S.op[k]=(S.op[k]||0)+10});
+ FXQ.push({i:t,v:killed+civ,me:0,ic:'☢',big:1,t:performance.now()});sfx('boom');sfx('war');
+ if(!silent)news(`☢ ATOMIC BOMB DESTROYS ${cn.toUpperCase()}`,`${nm(a)} drops an atomic bomb on ${cn}. About ${fmtN(killed+civ)} people are killed in an instant and the city lies in ruins. The world is horrified.`,{k:a,big:a===S.me||o===S.me});
+ paintCells();citiesDirty=true;
+ if(a===S.me){const r=root(o);S.nh=S.nh||{};S.nh[r]=(S.nh[r]||0)+1;
+  if(isNuc(r)&&N(r).nk>0){S.nq=S.nq||[];S.nq.push({a:r,d:S.day+3})}
+  else if(alive(r)&&r!==S.me&&!N(r).rebel&&(S.nh[r]>=2||Math.random()<.35))chatIn(r,`Our cities are burning. ${nm(r)} cannot survive more atomic attacks. We ask for an immediate end to this war.`,[['Accept peace','peace'],['Refuse','no']])}}
+function nukeTarget(k){const L=owned(k).filter(c=>S.c[c.i].lvl>1||c.cap).sort((x,y)=>S.c[y.i].lvl-S.c[x.i].lvl+(y.cap?2:0)-(x.cap?2:0));return L[0]}
+function nukeDay(){const me=S.me,z=N(me);if(!z)return;
+ if(z.nkR>0){z.nkR--;if(z.nkR===0){z.nkOk=1;news(`${nm(me).toUpperCase()} TESTS AN ATOMIC BOMB`,'Scientists detonate the first bomb in a remote test site. You can now build atomic bombs in the Nation tab.',{k:me,big:true})}}
+ if(z.nkB>0){z.nkB--;if(z.nkB===0){z.nk=(z.nk||0)+1;toast('An atomic bomb is ready','good');log('An atomic bomb has been added to your arsenal.','g')}}
+ if(S.day%365===0)Object.keys(S.n).forEach(k=>{const o=N(k);if(k!==me&&o.nkOk&&alive(k))o.nk=Math.min(o.nkMax||20,(o.nk||0)+1)});
+ if(S.nq&&S.nq.length){S.nq=S.nq.filter(q=>{if(q.d>S.day)return true;const r=q.a;if(alive(r)&&atWar(r,me)&&N(r).nk>0){const tg=nukeTarget(me);if(tg){N(r).nk--;nuke(r,tg.i,true);news(`☢ ${nm(r).toUpperCase()} STRIKES BACK`,`In revenge, ${nm(r)} drops an atomic bomb on ${tg.name}.`,{k:r,big:true})}}return false})}}
+function giveNukes(list,n,max,title,body){for(const k of list)if(alive(k)){const z=N(k);z.nkOk=1;z.nk=Math.max(z.nk||0,n);z.nkMax=max;if(k===S.me)toast('You now have atomic bombs','good');news(title,body,{k});return}}
+HIST.push(
+ ['1945-07-16','*',()=>{news('First atomic bomb tested in New Mexico','The United States secretly explodes the first atomic bomb in the Trinity test. A new and terrible age begins.',{})}],
+ ['1945-08-06','*',()=>{if(S.day>dayOf('1945-09-06'))return;const i=CI['Hiroshima'];if(i!=null&&S.c[i].o!==S.me&&atWar(S.c[i].o,'GB')){S.c[i].lvl=1;S.c[i].hp=0;S.c[i].rad=S.day+730;FXQ.push({i,v:80000,me:0,ic:'☢',big:1,t:performance.now()});citiesDirty=true}news('☢ Atomic bomb dropped on Hiroshima','An American B-29 drops an atomic bomb on Hiroshima. The city is destroyed in a single flash. Three days later Nagasaki is hit too.',{k:'J'})}],
+ ['1949-08-29','V',()=>giveNukes(['V'],2,40,'Soviet Union tests its first atomic bomb','The American monopoly is over. The arms race between East and West begins.')],
+ ['1952-10-03','GB',()=>giveNukes(['GB'],1,12,'Britain tests an atomic bomb','Operation Hurricane makes the United Kingdom the third nuclear power.')],
+ ['1960-02-13','FR',()=>giveNukes(['FR'],1,12,'France tests an atomic bomb','Gerboise Bleue makes France a nuclear power.')],
+ ['1964-10-16','Q',()=>giveNukes(['Q','C'],1,10,'China tests an atomic bomb','China becomes the fifth nuclear power.')],
+ ['1974-05-18','I',()=>giveNukes(['I'],1,6,'India tests a nuclear device','The “Smiling Buddha” test makes India a nuclear power.')]
+);
+function aiBomb(){const me=S.me;if(S.day%5!==0)return;const mine=owned(me);if(!mine.length)return;
+ for(const u of S.u){if(u.k!=='air'||u.at==null||u.o===me||u.n<20||(u.cd||0)>S.day||!atWar(u.o,me)||Math.random()>.3)continue;
+  const t=mine.filter(c=>dist2(u.at,c.i)<=620).sort((a,b)=>garrison(b.i)-garrison(a.i))[0];if(!t)continue;
+  const before=garrison(t.i);if(!strike(u,t.i,'bomb')){const k=before-garrison(t.i);toast(`${nm(u.o)} bombers hit ${t.name}: ${fmtN(Math.max(0,k))} of your soldiers killed`,'bad');log(`Enemy bombing raid on ${t.name}.`,'r')}break}}
+function strikeUI(u){const z=N(S.me),s=S.strike&&S.strike.id===u.id?S.strike.m:null;
+ if(s)return`<p><b>${s==='nuke'?'☢ Tap the enemy city to hit with the atomic bomb.':'💣 Tap an enemy city within range to bomb it.'}</b></p><button class="full" data-smx="1">Cancel strike</button>`;
+ const rd=(u.cd||0)>S.day;
+ return`<h4>Strike missions</h4><div class="g2"><button data-sm="bomb" ${u.at==null||rd||u.n<5?'disabled':''}>💣 Bombing raid<small>${u.at==null?'Land first':rd?'Rearming '+(u.cd-S.day)+'d':'Kills troops, breaks walls'}</small></button><button class="red" data-sm="nuke" ${u.at==null||!(z.nk>0)?'disabled':''}>☢ Atomic bomb<small>${z.nk>0?z.nk+' ready'+(missiles()?' · any range':''):'None built'}</small></button></div>`}
+function nukeUI(me){const z=N(me),y=S.date.getFullYear();let h='<h4>☢ Nuclear programme</h4>';
+ if(z.nkOk){h+=`<div class="kv"><span>Atomic bombs</span><b>${z.nk||0}</b><span>Delivery</span><b>${missiles()?'Missiles (any range)':'Bombers (air wing range)'}</b></div>`;
+  h+=z.nkB>0?`<p>Next bomb ready in ${z.nkB} days.</p>`:`<button class="full" data-nkb="1" ${z.money<NUKE_COST?'disabled':''}>Build an atomic bomb · $${NUKE_COST}<small>${NUKE_BUILD} days. Drop it with an air wing (Military tab).</small></button>`;
+  h+='<p>Using an atomic bomb destroys a city, angers the whole world and raises world tension. Nuclear enemies will strike back.</p>'}
+ else if(z.nkR>0)h+=`<p>Scientists are working on the bomb: ${z.nkR} days left.</p><div class="bar"><i style="width:${100-z.nkR/NUKE_DAYS*100}%"></i></div>`;
+ else if(!z.ind)h+='<p>Only independent nations can start a nuclear programme.</p>';
+ else if(y<NUKE_YEAR)h+=`<p>Nuclear research becomes possible in ${NUKE_YEAR}.</p>`;
+ else h+=`<button class="full" data-nkr="1" ${z.money<NUKE_RES||z.pp<50?'disabled':''}>Start nuclear research · $${NUKE_RES} + 50 PP<small>Takes ${NUKE_DAYS} days</small></button>`;
+ return h}
+
 function panel(force){if(!force&&busy>Date.now())return;if(!force&&(tab==='dip'||tab==='news'))return;const me=S.me,z=N(me);let h='';
  if(tab==='city'){const i=S.selC;if(i==null)h='<p>Tap a city or territory on the map.</p>';else{const c=C[i],st=S.c[i],o=st.o;
   if(o==='X')h=`<h3>${c.name}</h3><p>Territory outside the game (Tibet, Xinjiang or British Hong Kong). It cannot be entered.</p>`;
   else{const mine=o===me,here=S.u.filter(u=>u.at===i);
-   h=`<h3>${fg(o)} ${c.name}</h3><p>${nm(o)}${c.cap&&c.o0===o?' · capital':''}${c.port?' · port':''}${st.sg?' · <b style="color:var(--bad)">under siege</b>':''}${st.blk?' · <b style="color:#6fb7ff">blockaded</b>':''}</p>
+   h=`<h3>${fg(o)} ${c.name}</h3><p>${nm(o)}${c.cap&&c.o0===o?' · capital':''}${c.port?' · port':''}${st.sg?' · <b style="color:var(--bad)">under siege</b>':''}${st.blk?' · <b style="color:#6fb7ff">blockaded</b>':''}${st.rad>S.day?' · <b style="color:#b6ff3a">☢ radioactive</b>':''}</p>
    <div class="kv"><span>City level</span><b>${st.lvl} / 5</b><span>Produces</span><b>$${(st.lvl*.15*(c.cap&&c.o0===o?2:1)*trade(c)).toFixed(2)}/day · ${st.lvl*8} men/day</b><span>Walls</span><b>${Math.round(st.hp)} / ${Math.round(hpMax(i))}</b><span>Garrison</span><b>${fmtN(garrison(i))}</b></div><div class="bar"><i style="width:${100*st.hp/hpMax(i)}%"></i></div>`;
-   if(mine)h+=`<div class="g2"><button data-up="${i}" ${st.lvl>=5||z.money<upCost(i)?'disabled':''}>Upgrade city<small>${st.lvl>=5?'Max level':'$'+upCost(i)}</small></button><button data-b="army" data-n="5000" ${z.money<75||z.mp<5000?'disabled':''}>Recruit 5k soldiers<small>$75 · 5k men</small></button><button data-b="army" data-n="1000" ${z.money<15||z.mp<1000?'disabled':''}>Recruit 1k<small>$15 · 1k men</small></button><button data-b="army" data-n="20000" ${z.money<300||z.mp<20000?'disabled':''}>Recruit 20k<small>$300 · 20k men</small></button>
+   if(mine)h+=`<div class="g2"><button data-up="${i}" ${st.lvl>=5||st.rad>S.day||z.money<upCost(i)?'disabled':''}>Upgrade city<small>${st.rad>S.day?'Radioactive: '+(st.rad-S.day)+' days':st.lvl>=5?'Max level':'$'+upCost(i)}</small></button><button data-b="army" data-n="5000" ${z.money<75||z.mp<5000?'disabled':''}>Recruit 5k soldiers<small>$75 · 5k men</small></button><button data-b="army" data-n="1000" ${z.money<15||z.mp<1000?'disabled':''}>Recruit 1k<small>$15 · 1k men</small></button><button data-b="army" data-n="20000" ${z.money<300||z.mp<20000?'disabled':''}>Recruit 20k<small>$300 · 20k men</small></button>
     <button data-b="fleet" data-n="2" ${!c.port||z.money<120||z.mp<600?'disabled':''}>Build 2 warships<small>${c.port?'$120 · 600 men':'Needs a port'}</small></button><button data-b="air" data-n="10" ${st.lvl<2||z.money<80||z.mp<200?'disabled':''}>Build 10 planes<small>${st.lvl<2?'Needs city level 2':'$80 · 200 men'}</small></button></div>`;
    {const myHere=here.some(u=>u.o===me&&u.k==='army'),war=st.sg&&(mine||myHere),src=war?rfSrc(i):null;if(war)h+=`<h4>⚔ Battle for ${c.name}</h4><p>${src!=null?`Send fresh soldiers from ${C[src].name}.`:'No safe city of yours next to it, so reinforcements cannot get through.'}</p><div class="g2"><button data-rf="${i}" data-n="5000" ${src==null||z.money<100||z.mp<5000?'disabled':''}>Reinforce +5k<small>$100 · 5k men</small></button><button data-rf="${i}" data-n="20000" ${src==null||z.money<400||z.mp<20000?'disabled':''}>Reinforce +20k<small>$400 · 20k men</small></button></div>`}
    here.forEach(u=>h+=`<div class="row"><div>${fg(u.o)} ${u.k==='army'?fmtN(u.n)+' soldiers':u.k==='fleet'?Math.round(u.n)+' warships':Math.round(u.n)+' planes'}<small>${nm(u.o)} · ${friendly(u.o,o)?'defending':'attacking'}</small></div>${u.o===me?`<button data-sel="${u.id}">Select</button>`:''}</div>`)}}}
  if(tab==='mil'){const my=S.u.filter(u=>u.o===me),u=my.find(x=>x.id===S.selU),where=x=>x.at!=null?(friendly(me,S.c[x.at].o)?'At ':'Attacking ')+C[x.at].name:'Heading to '+C[x.path.length?x.path[x.path.length-1]:x.to].name;
-  if(u)h+=`<h3>${u.k==='army'?'Army · '+fmtN(u.n)+' soldiers':u.k==='fleet'?'Fleet · '+Math.round(u.n)+' warships':'Air wing · '+Math.round(u.n)+' planes'}</h3><p>${where(u)}. Tap a city on the map to send it. ${u.k==='fleet'?'Fleets fight enemy navies, blockade ports and protect troop transports.':u.k==='air'?'Planes support battles within range of their base and fight enemy planes.':'Armies besiege and capture cities.'}</p><div class="g2"><button data-split="${u.id}" ${u.at==null?'disabled':''}>Split in half</button><button data-desel="1">Deselect</button></div>`;
+  if(u)h+=`<h3>${u.k==='army'?'Army · '+fmtN(u.n)+' soldiers':u.k==='fleet'?'Fleet · '+Math.round(u.n)+' warships':'Air wing · '+Math.round(u.n)+' planes'}</h3><p>${where(u)}. Tap a city on the map to send it. ${u.k==='fleet'?'Fleets fight enemy navies, blockade ports and protect troop transports.':u.k==='air'?'Planes support battles within range of their base and fight enemy planes.':'Armies besiege and capture cities.'}</p><div class="g2"><button data-split="${u.id}" ${u.at==null?'disabled':''}>Split in half</button><button data-desel="1">Deselect</button></div>${u.k==='air'?strikeUI(u):''}`;
   else h+='<h3>Armed forces</h3><p>Tap a counter on the map or pick a unit below, then tap a city to send it.</p>';
   [['army','Armies'],['fleet','Navy'],['air','Air force']].forEach(([kd,t])=>{const L=my.filter(x=>x.k===kd);h+=`<h4>${t}</h4>`;if(!L.length)h+='<p>None. Build them in a city.</p>';
    L.forEach(x=>h+=`<div class="row"><div>${kd==='army'?fmtN(x.n)+' soldiers':kd==='fleet'?Math.round(x.n)+' warships':Math.round(x.n)+' planes'}<small>${where(x)}</small></div><button data-sel="${x.id}" ${x.id===S.selU?'class="pri"':''}>${x.id===S.selU?'Selected':'Select'}</button></div>`)})}
@@ -1236,7 +1316,7 @@ function panel(force){if(!force&&busy>Date.now())return;if(!force&&(tab==='dip'|
   if(z.parties&&z.elecNext!=null&&(z.ind||me==='P')&&z.gov!=='com'){h+=`<h4>Next election: ${fmtD(new Date(D0.getTime()+z.elecNext*864e5))}</h4><p>Campaigning costs 15 PP and raises a party's support (once every 30 days).</p>`;const tot=z.parties.reduce((a,p)=>a+p.s,0);
    z.parties.forEach((p,i)=>h+=`<div class="row"><div>${p.n}${p.n===z.party?' (ruling)':''}<small>${p.l?'Leader: '+p.l+' · ':''}${(p.s/tot*100).toFixed(0)}% support</small><div class="bar"><i style="width:${p.s/tot*100}%"></i></div></div><button data-camp="${i}" ${z.pp<15||cd(me,'camp')?'disabled':''}>Campaign</button></div>`)}
   else h+=`<p style="margin-top:12px">${z.gov==='colony'?'Colonies hold no national elections.':z.gov==='com'?'One-party communist state: no elections.':z.gov==='mon'?'Absolute monarchy: no elections.':'No elections under this government.'}</p>`;
-  h+='<h4>Technology</h4>';Object.entries(TECH).forEach(([t,[n,d]])=>{const l=z.tech[t];h+=`<div class="row"><div>${n} ${[0,1,2,3,4].map(q=>`<span class="pip ${q<l?'f':''}"></span>`).join('')}<small>${d}</small></div>${l>=5?'<small>Max</small>':`<button data-tech="${t}" ${z.money<techCost(me,t)?'disabled':''}>$${techCost(me,t)}</button>`}</div>`})}
+  h+=nukeUI(me);h+='<h4>Technology</h4>';Object.entries(TECH).forEach(([t,[n,d]])=>{const l=z.tech[t];h+=`<div class="row"><div>${n} ${[0,1,2,3,4].map(q=>`<span class="pip ${q<l?'f':''}"></span>`).join('')}<small>${d}</small></div>${l>=5?'<small>Max</small>':`<button data-tech="${t}" ${z.money<techCost(me,t)?'disabled':''}>$${techCost(me,t)}</button>`}</div>`})}
  if(tab==='dip'){if(S.chatWith&&alive(S.chatWith)){const k=S.chatWith,o=N(k);S.unread.delete(k);
    h=`<button data-back="1">← All nations</button><div class="lead">${portrait(k)}<div>${fg(k)} <b>${nm(k)}</b><br><small>${o.lead[0]}, ${o.lead[1]}</small><br><small>Opinion of you: ${Math.round(S.op[k])} · ${atWar(me,k)?'<b style="color:var(--bad)">at war</b>':allied(me,k)?'allied':'at peace'}</small></div></div>
    <div class="chips"><button data-q="greet">Greet</button><button data-q="improve">Improve relations · 15 PP</button><button data-q="ally">Propose alliance · 25 PP</button><button data-q="trade">Trade deal</button>${atWar(me,k)?'<button data-q="peace">Offer peace</button>':''}<button data-q="demand">Demand a city</button><button data-q="threat">Threaten</button></div>
@@ -1282,7 +1362,7 @@ $('#pnl').addEventListener('submit',e=>{e.preventDefault();const v=$('#msg').val
 $('#pnl').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!S||S.over||b.closest('form'))return;const me=S.me,z=N(me),d=b.dataset;busy=0;sfx('click');
  if(d.up){const i=+d.up;z.money-=upCost(i);S.c[i].lvl++;S.c[i].hp=Math.min(hpMax(i),S.c[i].hp+250)}
  if(d.rf)reinforce(+d.rf,+d.n);if(d.b&&!build(me,S.selC,d.b,+d.n))toast('Not enough money or manpower','bad');
- if(d.sel){S.selU=+d.sel;tab='mil'}if(d.desel)S.selU=null;
+ if(d.sel){S.selU=+d.sel;tab='mil';S.strike=null}if(d.desel){S.selU=null;S.strike=null}if(d.sm&&S.selU!=null){S.strike={id:S.selU,m:d.sm};toast(d.sm==='nuke'?'Tap the enemy city to hit':'Tap an enemy city to bomb')}if(d.smx)S.strike=null;if(d.nkr&&z.money>=NUKE_RES&&z.pp>=50){z.money-=NUKE_RES;z.pp-=50;z.nkR=NUKE_DAYS;log('Nuclear research has begun.','g')}if(d.nkb&&z.money>=NUKE_COST&&!(z.nkB>0)){z.money-=NUKE_COST;z.nkB=NUKE_BUILD}
  if(d.split){const u=S.u.find(x=>x.id===+d.split),n=u&&split(u,.5);if(n)S.selU=n.id}
  if(d.tech){z.money-=techCost(me,d.tech);z.tech[d.tech]++}
  if(d.ad&&ADS){try{ADS.showRewarded()}catch(e){}}if(d.privacy&&ADS){try{ADS.privacyOptions()}catch(e){}}if(d.auto){S.auto[d.auto]=!S.auto[d.auto];toast(`${{econ:'Economy',stab:'Stability',def:'City defence'}[d.auto]} adviser ${S.auto[d.auto]?'on':'off'}`,'good')}if(d.ind){z.pp-=60;independence(me)}if(d.req)requestInd(me);if(d.cz)openCz();if(d.rel){independence(d.rel,true)}if(d.anx){const t=d.anx;owned(t).forEach(c=>S.c[c.i].o=me);S.u.forEach(u=>{if(u.o===t)u.o=me});N(t).dead=true;N(me).inf+=8;news(`${nm(me)} annexes ${nm(t)}`,'The puppet government is dissolved.',{k:me});paintCells()}if(d.prop){z.pp-=30;z.propTill=S.day+120}
