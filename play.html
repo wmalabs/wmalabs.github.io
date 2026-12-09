@@ -779,12 +779,18 @@ function renderCache(){const D=Math.min(DPR,1.25),z=V.z,vw=cw/z,vh=ch/z,x0=V.x-v
  const zz=z*D,px=D/zz;g.setTransform(zz,0,0,zz,-x0*zz,-y0*zz);
  g.strokeStyle='rgba(255,255,255,.05)';g.lineWidth=px;g.beginPath();for(let lo=-20;lo<=180;lo+=10){g.moveTo(X(lo),y0);g.lineTo(X(lo),y1)}for(let la=70;la>=-40;la-=10){g.moveTo(x0,Y(la));g.lineTo(x1,Y(la))}g.stroke();
 
- const cc={};const fillOf=i=>{const o=S?S.c[i].o:C[i].o0;let f=cc[o];if(!f){f=o==='X'?'#5f5c55':S?mix(mapCol(o),'#183445',.12):mix(NATD[o]?NATD[o].col:'#777','#183445',.12);cc[o]=f}return S&&S.selC===i?mix(f,'#ffffff',.3):f};
+ const cc={};const fillOf=i=>cellFill(i,cc);
  const vis=R=>!(R.bb[2]<x0||R.bb[0]>x1||R.bb[3]<y0||R.bb[1]>y1);
  REG.forEach(R=>{if(!vis(R))return;if(!R.cells.length){g.fillStyle='#4f4c46';g.fill(R.p,'evenodd');return}g.save();g.clip(R.p,'evenodd');
-  R.cells.forEach(c=>{g.fillStyle=fillOf(c.c);g.fill(c.p)});g.strokeStyle='rgba(8,10,12,.5)';g.lineWidth=.7*px;R.cells.forEach(c=>g.stroke(c.p));g.restore()});
+  R.cells.forEach(c=>{g.fillStyle=c.col=fillOf(c.c);g.fill(c.p)});g.strokeStyle='rgba(8,10,12,.5)';g.lineWidth=.7*px;R.cells.forEach(c=>g.stroke(c.p));g.restore()});
  g.strokeStyle='#0b1820';g.lineWidth=1.2*px;REG.forEach(R=>{if(vis(R))g.stroke(R.p)});
 }
+function cellFill(i,cc){const o=S?S.c[i].o:C[i].o0;let f=cc[o];if(!f){f=o==='X'?'#5f5c55':S?mix(mapCol(o),'#183445',.12):mix(NATD[o]?NATD[o].col:'#777','#183445',.12);cc[o]=f}return S&&S.selC===i?mix(f,'#ffffff',.3):f}
+function patchCache(){if(!TC||!REG.length)return false;const{x0,y0,x1,y1,z,D}=TC,cc={},ch=[];
+ for(const R of REG){if(R.bb[2]<x0||R.bb[0]>x1||R.bb[3]<y0||R.bb[1]>y1||!R.cells.length)continue;for(const c of R.cells){const f=cellFill(c.c,cc);if(c.col!==f){ch.push([R,c,f]);if(ch.length>150)return false}}}
+ if(!ch.length)return true;const g=TCv.getContext('2d'),zz=z*D,px=D/zz;g.setTransform(zz,0,0,zz,-x0*zz,-y0*zz);const touched=new Set();
+ for(const[R,c,f]of ch){g.save();g.clip(R.p,'evenodd');g.fillStyle=c.col=f;g.fill(c.p);g.strokeStyle='rgba(8,10,12,.5)';g.lineWidth=.7*px;R.cells.forEach(n=>{if(n===c||c.nb?.has(n))g.stroke(n.p)});g.restore();touched.add(R)}
+ g.strokeStyle='#0b1820';g.lineWidth=1.2*px;touched.forEach(R=>g.stroke(R.p));return true}
 function drawTerr(force){const vw=cw/V.z,vh=ch/V.z,ok=TC&&TC.z===V.z&&V.x>=TC.x0&&V.y>=TC.y0&&V.x+vw<=TC.x1&&V.y+vh<=TC.y1;
  if(force||!TC||(!ok&&performance.now()-lastViewT>160))renderCache();
  tx.setTransform(1,0,0,1,0,0);tx.fillStyle='#183445';tx.fillRect(0,0,tc.width,tc.height);const sc=V.z/TC.z*DPR/TC.D;
@@ -808,7 +814,7 @@ sv.addEventListener('wheel',e=>{e.preventDefault();const r=sv.getBoundingClientR
 function tap(el,cx,cy){if(!S||S.over||!el)return;const ue=el.closest('[data-u]');let ce=el.closest('[data-c]');if(!ue&&!ce&&cx!=null){const r=sv.getBoundingClientRect(),i=cityAt(V.x+(cx-r.left)/V.z,V.y+(cy-r.top)/V.z);if(i!=null)ce={dataset:{c:i}}}
  if(ue){const u=S.u.find(x=>x.id===+ue.dataset.u);if(!u)return;if(u.o===S.me){S.selU=S.selU===u.id?null:u.id;tab='mil';sfx('click')}else{S.selC=u.at!=null?u.at:u.to;S.selU=null;tab='city'}}
  else if(ce){const i=+ce.dataset.c;if(S.selU!=null){const u=S.u.find(x=>x.id===S.selU);if(u){const err=order(u,i);if(err)toast(err,'bad');else{toast(`${u.k==='army'?'Army':u.k==='fleet'?'Fleet':'Air wing'} ordered to ${C[i].name}`,atWar(S.me,S.c[i].o)?'good':'');S.selU=null;sfx('march')}}}else{S.selC=i;tab='city';sfx('click')}}
- else S.selU=null;paintCells(true);renderAll()}
+ else S.selU=null;paintCells();renderAll()}
 
 // ---------- drawing ----------
 const ICON={army:'<circle cx="-13" cy="-3.5" r="2.6" fill="#fff"/><path d="M-18,6Q-13,-3 -8,6Z" fill="#fff"/>',fleet:'<path d="M-19,1h12l-2,4h-8z M-15,1v-5h3v5" fill="#fff"/>',air:'<path d="M-13,-6v12M-19,-1h12M-16,5h6" stroke="#fff" stroke-width="1.8"/>'};
@@ -847,7 +853,7 @@ function drawHint(){const now=Date.now();toasts=toasts.filter(t=>t.until>now).sl
  h+=toasts.map(t=>`<div class="${t.c}">${t.t}</div>`).join('');$('#hint').innerHTML=h}
 let lastU=0,lastC=0,stale=false;function loop(t){const vd=viewDirty;if(vd){vb();viewDirty=false;lastViewT=t}
  if(terrDirty){drawTerr(true);terrDirty=false;stale=false}else if(vd){stale=!drawTerr()}else if(stale&&t-lastViewT>170){drawTerr(true);stale=false}
- else if(ownDirty&&t-lastOwnT>3500){drawTerr(true);ownDirty=false;lastOwnT=t}
+ else if(ownDirty&&t-lastOwnT>250){ownDirty=false;lastOwnT=t;if(patchCache())drawTerr();else drawTerr(true)}
  if(S){if(citiesDirty)CL=null;if(vd||(citiesDirty&&t-lastC>400)){drawCities();lastC=t;citiesDirty=false}if(vd||((timer||dirty)&&t-lastU>(FXQ.length||S.u.some(u=>u.at==null&&inViewU(u))?90:300))){drawUnits();lastU=t;dirty=false}}
  if(toasts.length)drawHint();requestAnimationFrame(loop)}
 
