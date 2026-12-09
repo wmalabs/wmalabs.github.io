@@ -442,10 +442,10 @@ function log(t,c=''){S.log.unshift({d:fmtD(S.date),t,c});if(S.log.length>120)S.l
 function news(title,body,o={}){S.news.unshift({d:fmtD(S.date),title,body,k:o.k});if(S.news.length>60)S.news.pop();$('#ticker').innerHTML=`<span>${fmtD(S.date).toUpperCase()}</span>${title}`;sfx('news');if(o.big)paper(title,body,o.k,o.choices,o.extra)}
 
 function newGame(me){
- S={me,day:0,date:new Date(D0),wars:new Set(),just:[],log:[],news:[],u:[],selC:null,selU:null,over:false,chat:{},chatWith:null,unread:new Set(),op:{},facs:{},hist:new Set(),auto:{econ:false,stab:false,def:false},
+ S={me,histV2:1,flags:{},day:0,date:new Date(D0),wars:new Set(),just:[],log:[],news:[],u:[],selC:null,selU:null,over:false,chat:{},chatWith:null,unread:new Set(),op:{},facs:{},hist:new Set(),auto:{econ:false,stab:false,def:false},
   c:C.map(c=>({o:c.o0,lvl:c.lv0,hp:0,sg:false,blk:false})),n:{}};
  Object.keys(NATD).forEach(k=>{const d=NATD[k];S.n[k]={...d,k,ind:!!d.ind,dead:false,money:d.mon,mp:d.mp,pp:15,stab:d.gov==='colony'?62:66,starve:false,law:1,tech:{atk:0,def:0,spd:0,eco:0,nav:0,air:0},cd:{},fac:null,lead:[...d.lead],party:d.party,
-  indDay:500+Math.random()*1000|0,aggro:300+Math.random()*900|0,civil:false,elecNext:d.elec?dayOf(d.elec.dates[0]):null,elecQ:d.elec?d.elec.dates.slice(1).map(dayOf):[],parties:d.elec?d.elec.P.map(p=>({n:p[0],l:p[1],s:p[2],b:p[3]})):null,
+  indDay:IND_DATES[k]?dayOf(IND_DATES[k])+25:500+Math.random()*1000|0,aggro:300+Math.random()*900|0,civil:false,elecNext:d.elec?dayOf(d.elec.dates[0]):null,elecQ:d.elec?d.elec.dates.slice(1).map(dayOf):[],parties:d.elec?d.elec.P.map(p=>({n:p[0],l:p[1],s:p[2],b:p[3]})):null,
   gov:d.gov,startCities:CITY.filter(c=>c[1]===k).length,inf:0,n2:d.n2||d.n,capI:CITY.findIndex(c=>c[1]===k&&c[5])}});
  C.forEach(c=>S.c[c.i].hp=hpMax(c.i));
  ['army','fleet','air'].forEach(kind=>Object.entries(START[kind]).forEach(([n,v])=>{const i=CI[n];if(i!=null)S.u.push(mk(kind,C[i].o0,v,i))}));
@@ -494,7 +494,7 @@ function warBlock(a,b){if(!alive(a)||!alive(b))return'';if(N(a).rebel||N(b).rebe
  if(t>S.day)return`Peace treaty with ${nm(b)}: no war for ${t-S.day} more days`;const z=N(a);if(z.lastDecl!=null&&S.day-z.lastDecl<60)return`War cooldown: ${60-(S.day-z.lastDecl)} days until ${a===S.me?'you':nm(a)} can declare another war`;
  const en=new Set(wars(b).map(root));en.add(root(a));if(en.size>4&&(NATD[root(b)]||{}).diff!=='Easy')return`${nm(b)} is already fighting ${en.size-1} countries. No more than 4 may gang up on one nation.`;return''}
 function declare(a,b,quiet,noInf,opt){MEMO.clear();if(!alive(a)||!alive(b)||atWar(a,b)||allied(a,b))return false;opt=opt||{};
- if(!opt.force){const why=warBlock(a,b);if(why){if(a===S.me)toast(why,'bad');return false}
+ if(!opt.force){const why=opt.hist?'':warBlock(a,b);if(why){if(a===S.me)toast(why,'bad');return false}
   if(a!==S.me&&grp(b).includes(S.me)&&!opt.warned){S.pend=S.pend||[];if(!S.pend.some(p=>p.a===a&&p.b===b)){S.pend.push({a,b,d:14,q:quiet?1:0,ni:noInf?1:0});news(`${nm(a).toUpperCase()} MOBILISES AGAINST ${(b===S.me?nm(S.me):nm(b)).toUpperCase()}`,`Troops are massing on the border. War is expected within two weeks.`,{k:a,big:true});toast(`⚠ ${nm(a)} will declare war on ${b===S.me?'you':nm(b)} in 14 days. Prepare your defences!`,'bad');sfx('bad')}return false}}
  const A=grp(a),B=grp(b);N(a).lastDecl=S.day;if(!noInf&&!N(a).rebel){N(a).inf+=12;if(a===S.me&&N(a).inf>=55&&N(a).inf<67)toast('The world is alarmed by your aggression. A coalition may form.','bad')}
  A.forEach(x=>B.forEach(y=>{if(x!==y)S.wars.add(wk(x,y))}));MEMO.clear();S.just=S.just.filter(j=>!(j.a===a&&j.b===b));
@@ -560,6 +560,10 @@ function civilWar(k){const z=N(k);z.civil=true;const rk=rebels(k),cap=capOf(k),c
  N(rk).money=150;z.stab=35;news(`CIVIL WAR IN ${nm(k).toUpperCase()}`,`Famine and war weariness have shattered ${nm(k)}. ${N(rk).n} seize a third of the country.`,{k,big:k===S.me});paintCells();sendHome()}
 
 // ---------- historical events ----------
+const IND_DATES={I:'1947-08-15',M:'1957-08-31',G:'1965-08-09',B:'1984-01-01',D:'1949-12-27',P:'1946-07-04',F:'1954-07-21',R:'1948-01-04',L:'1946-04-17',W:'1948-05-14',TS:'1971-12-02',QA:'1971-09-03',KW:'1961-06-19',K:'1945-08-15',T:'1990-01-01',U:'1945-08-15',MN:'1946-01-05',XJ:'1949-12-01'};
+const histAggr=k=>S.day<dayOf('1945-09-02')?0:0;
+const AXIS=['DE','IT','J'],ALLIES=['GB','FR','V','C','A','PL','NL','Q','GR','YU','NO','BE','D','M','I','P'];
+const wwLock=(a,b)=>S.day<dayOf('1945-05-01')&&((AXIS.includes(root(a))&&ALLIES.includes(root(b)))||(AXIS.includes(root(b))&&ALLIES.includes(root(a))));
 const HIST=[
  ['1936-02-26','J',()=>{N('J').stab-=15;news('Mutiny in Tokyo: the February 26 Incident','Young army officers attempt a coup in Tokyo and assassinate senior statesmen. The revolt is put down, but the army gains influence. (Japan: stability −15)',{k:'J'})}],
  ['1936-03-09','J',()=>{N('J').lead=['Hirota Kōki','Prime Minister'];news('Hirota Kōki becomes Prime Minister of Japan','A new cabinet forms after the February crisis.',{k:'J'})}],
@@ -612,6 +616,334 @@ const HIST=[
  ['1939-11-30','V',()=>{if(!alive('V')||!alive('FI')||atWar('V','FI')||S.me==='V')return;declare('V','FI')}],
  ['1940-09-27','J',()=>{if(alive('J')&&alive('DE')&&!allied('J','DE')&&!atWar('J','DE')&&S.me!=='J')formFac('DE','J','Axis')}],
  ['1939-04-07','A',()=>{if(/United Australia/.test(N('A').party)){N('A').lead=['Robert Menzies','Prime Minister'];news('Joseph Lyons dies in office','Robert Menzies becomes Prime Minister of Australia.',{k:'A'})}}]];
+// ---------- history 1940-1991 (a guide: events only fire when the world still looks like history) ----------
+Object.assign(FL,{
+ pk:'<rect width="30" height="20" fill="#01411c"/><rect width="7.5" height="20" fill="#fff"/><circle cx="19" cy="10" r="5.2" fill="#fff"/><circle cx="20.6" cy="8.9" r="4.5" fill="#01411c"/><circle cx="22.4" cy="7.2" r="1.1" fill="#fff"/>',
+ il:'<rect width="30" height="20" fill="#fff"/><rect y="2" width="30" height="2.4" fill="#0038b8"/><rect y="15.6" width="30" height="2.4" fill="#0038b8"/><polygon points="15,6 18,11.5 12,11.5" fill="none" stroke="#0038b8" stroke-width=".9"/><polygon points="15,13.8 18,8.5 12,8.5" fill="none" stroke="#0038b8" stroke-width=".9"/>',
+ prc:'<rect width="30" height="20" fill="#de2910"/><polygon points="5,2 6.2,5.6 9.8,5.6 6.9,7.7 8,11.2 5,9 2,11.2 3.1,7.7 .2,5.6 3.8,5.6" fill="#ffde00"/><circle cx="11" cy="2.5" r=".8" fill="#ffde00"/><circle cx="12.6" cy="4.6" r=".8" fill="#ffde00"/><circle cx="12.6" cy="7.4" r=".8" fill="#ffde00"/><circle cx="11" cy="9.4" r=".8" fill="#ffde00"/>',
+ kp:'<rect width="30" height="20" fill="#024fa2"/><rect y="3" width="30" height="14" fill="#fff"/><rect y="3.8" width="30" height="12.4" fill="#ed1c27"/><circle cx="10" cy="10" r="3.6" fill="#fff"/><polygon points="10,7 10.8,9.3 13.2,9.3 11.3,10.7 12,13 10,11.6 8,13 8.7,10.7 6.8,9.3 9.2,9.3" fill="#ed1c27"/>',
+ svn:'<rect width="30" height="20" fill="#ffcd00"/><rect y="7" width="30" height="1.4" fill="#da251d"/><rect y="9.3" width="30" height="1.4" fill="#da251d"/><rect y="11.6" width="30" height="1.4" fill="#da251d"/>',
+ la:'<rect width="30" height="20" fill="#ce1126"/><rect y="5" width="30" height="10" fill="#002868"/><circle cx="15" cy="10" r="3.2" fill="#fff"/>',
+ kh:'<rect width="30" height="20" fill="#032ea1"/><rect y="5" width="30" height="10" fill="#e00025"/><rect x="11" y="7.5" width="8" height="5" fill="#fff"/>',
+ bd:'<rect width="30" height="20" fill="#006a4e"/><circle cx="13.5" cy="10" r="5.5" fill="#f42a41"/>',
+ lk:'<rect width="30" height="20" fill="#ffb700"/><rect x="1.5" y="1.5" width="3.5" height="17" fill="#00534e"/><rect x="5" y="1.5" width="3.5" height="17" fill="#eb7400"/><rect x="10" y="1.5" width="18.5" height="17" fill="#8d153a"/>',
+ jo:'<rect width="30" height="20" fill="#fff"/><rect width="30" height="6.7" fill="#000"/><rect y="13.3" width="30" height="6.7" fill="#007a3d"/><polygon points="0,0 13,10 0,20" fill="#ce1126"/>',
+ lb:'<rect width="30" height="20" fill="#fff"/><rect width="30" height="5" fill="#ed1c24"/><rect y="15" width="30" height="5" fill="#ed1c24"/><polygon points="15,6 18.5,13 11.5,13" fill="#00a651"/>',
+ ly:'<rect width="30" height="20" fill="#000"/><rect width="30" height="5" fill="#e70013"/><rect y="15" width="30" height="5" fill="#239e46"/><circle cx="14.5" cy="10" r="2.6" fill="#fff"/><circle cx="15.3" cy="10" r="2.1" fill="#000"/>',
+ cy:'<rect width="30" height="20" fill="#fff"/><path d="M9 9 Q14 5 21 8 Q19 12 13 11 Z" fill="#d57800"/><path d="M11 14 Q15 16 19 14" stroke="#4e5b31" stroke-width="1" fill="none"/>',
+ ma:'<rect width="30" height="20" fill="#c1272d"/><polygon points="15,5 16.5,9.5 21,9.5 17.4,12.2 18.8,16.5 15,13.8 11.2,16.5 12.6,12.2 9,9.5 13.5,9.5" fill="none" stroke="#006233" stroke-width="1"/>',
+ tn:'<rect width="30" height="20" fill="#e70013"/><circle cx="15" cy="10" r="5" fill="#fff"/><circle cx="15.6" cy="10" r="3.2" fill="#e70013"/><circle cx="16.6" cy="10" r="2.6" fill="#fff"/>',
+ dz:'<rect width="30" height="20" fill="#fff"/><rect width="15" height="20" fill="#006233"/><circle cx="15" cy="10" r="4.8" fill="#d21034"/><circle cx="16.3" cy="10" r="4" fill="#fff"/>',
+ ys:'<rect width="30" height="20" fill="#fff"/><rect width="30" height="6.7" fill="#ce1126"/><rect y="13.3" width="30" height="6.7" fill="#000"/><polygon points="0,0 10,10 0,20" fill="#3c7fc0"/>',
+ mt:'<rect width="30" height="20" fill="#cf142b"/><rect width="15" height="20" fill="#fff"/><rect x="2" y="2" width="3" height="3" fill="#999"/>',
+ frg:'<rect width="30" height="20" fill="#ffce00"/><rect width="30" height="13.3" fill="#dd0000"/><rect width="30" height="6.7" fill="#000"/>',
+ ddr:'<rect width="30" height="20" fill="#ffce00"/><rect width="30" height="13.3" fill="#dd0000"/><rect width="30" height="6.7" fill="#000"/><circle cx="15" cy="10" r="3.2" fill="#4a7c2e"/><circle cx="15" cy="10" r="2" fill="#ffce00"/>',
+ ua:'<rect width="30" height="20" fill="#ffd500"/><rect width="30" height="10" fill="#005bbb"/>',
+ by:'<rect width="30" height="20" fill="#d22730"/><rect y="13.3" width="30" height="6.7" fill="#00af66"/><rect width="4" height="20" fill="#fff"/>',
+ ge:'<rect width="30" height="20" fill="#fff"/><rect x="13" width="4" height="20" fill="#e00"/><rect y="8" width="30" height="4" fill="#e00"/>',
+ am:'<rect width="30" height="20" fill="#f2a800"/><rect width="30" height="13.3" fill="#0033a0"/><rect width="30" height="6.7" fill="#d90012"/>',
+ az:'<rect width="30" height="20" fill="#00b5e2"/><rect y="6.7" width="30" height="6.7" fill="#ef3340"/><rect y="13.3" width="30" height="6.7" fill="#509e2f"/><circle cx="14.5" cy="10" r="2.2" fill="#fff"/><circle cx="15.2" cy="10" r="1.8" fill="#ef3340"/>',
+ kz:'<rect width="30" height="20" fill="#00afca"/><circle cx="15" cy="9" r="3.5" fill="#fec50c"/><rect x="2" width="1.6" height="20" fill="#fec50c" opacity=".7"/>',
+ uz:'<rect width="30" height="20" fill="#1eb53a"/><rect width="30" height="13" fill="#fff"/><rect width="30" height="6.4" fill="#0099b5"/><rect y="6.4" width="30" height=".6" fill="#ce1126"/><rect y="12.4" width="30" height=".6" fill="#ce1126"/><circle cx="5" cy="3.2" r="2" fill="#fff"/><circle cx="5.8" cy="3.2" r="1.7" fill="#0099b5"/>',
+ tm:'<rect width="30" height="20" fill="#00843d"/><rect x="4" width="5" height="20" fill="#d22630"/><circle cx="16" cy="5" r="2.2" fill="#fff"/><circle cx="16.8" cy="5" r="1.8" fill="#00843d"/>',
+ kg:'<rect width="30" height="20" fill="#e8112d"/><circle cx="15" cy="10" r="4.5" fill="#ffef00"/><circle cx="15" cy="10" r="2.6" fill="#e8112d"/>',
+ md:'<rect width="30" height="20" fill="#cc092f"/><rect width="20" height="20" fill="#ffd200"/><rect width="10" height="20" fill="#0046ae"/>',
+ ru:'<rect width="30" height="20" fill="#d52b1e"/><rect width="30" height="13.3" fill="#0039a6"/><rect width="30" height="6.7" fill="#fff"/>',
+ si:'<rect width="30" height="20" fill="#ed1c24"/><rect width="30" height="13.3" fill="#005ce5"/><rect width="30" height="6.7" fill="#fff"/><rect x="6" y="3" width="4" height="5" fill="#005ce5" stroke="#ed1c24" stroke-width=".6"/>',
+ hr:'<rect width="30" height="20" fill="#171796"/><rect width="30" height="13.3" fill="#fff"/><rect width="30" height="6.7" fill="#ff0000"/><rect x="12.5" y="5" width="5" height="6" fill="#ff0000"/><rect x="12.5" y="5" width="2.5" height="3" fill="#fff"/><rect x="15" y="8" width="2.5" height="3" fill="#fff"/>',
+ irn:'<rect width="30" height="20" fill="#da0000"/><rect width="30" height="13.3" fill="#fff"/><rect width="30" height="6.7" fill="#239f40"/><circle cx="15" cy="10" r="2" fill="none" stroke="#da0000" stroke-width=".8"/>',
+ vn:'<rect width="30" height="20" fill="#da251d"/><polygon points="15,4 16.5,8.6 21.3,8.6 17.4,11.4 18.9,16 15,13.2 11.1,16 12.6,11.4 8.7,8.6 13.5,8.6" fill="#ff0"/>'
+});
+function H_on(){S.flags=S.flags||{};return S.flags}
+const H_own=n=>{const i=CI[n];return i==null?null:S.c[i].o};
+function H_revive(k){const z=S.n[k];if(!z)return false;if(!z.dead)return true;z.dead=false;z.ind=true;z.overK=null;z.over=null;const d0=NATD[k];if(d0&&d0.overK&&alive(d0.overK)&&!N(d0.overK).rebel){z.ind=false;z.overK=d0.overK;z.over=d0.over;z.gov='colony'}z.capitulating=false;z.capI=null;z.stab=Math.max(z.stab||0,55);z.money=Math.max(z.money||0,120);z.mp=Math.max(z.mp||0,15000);z.starve=false;if(NATD[k])z.lead=[...NATD[k].lead];return true}
+function H_nat(k,d){if(S.n[k]&&!S.n[k].dead)return k;if(S.n[k]){H_revive(k);Object.assign(S.n[k],{n:d.n,n2:d.n,f:d.f,f2:d.f,gov:d.gov,lead:[...d.lead],party:d.party,st:d.st||'Independent state'});return k}
+ S.n[k]={n:d.n,n2:d.n,st:d.st||'Independent state',col:d.col,f:d.f,f2:d.f,gov:d.gov,lead:[...d.lead],party:d.party,mon:150,mp:20000,k,ind:true,dead:false,money:180,pp:20,stab:60,starve:false,law:1,
+  tech:{atk:0,def:0,spd:0,eco:0,nav:0,air:0},cd:{},fac:null,indDay:0,aggro:S.day+600+Math.random()*900|0,civil:false,elecNext:null,elecQ:[],parties:null,inf:0,startCities:0,capI:null};
+ S.op[k]=S.op[k]||0;return k}
+// move cities to `to`; ok(owner) decides which cities may move. Returns how many moved.
+function H_give(names,to,ok){let n=0;names.forEach(nm_=>{const i=CI[nm_];if(i==null)return;const o=S.c[i].o;if(o===to||o==='X'||!ok(o))return;
+  S.u.forEach(u=>{if(u.at===i&&u.o===o){const ci=alive(o)&&o!==to?capI(o):null;if(ci!=null&&ci!==i&&u.k!=='fleet')u.at=ci;else if(ci!=null&&ci!==i&&C[ci].port)u.at=ci;else u.n=0}});
+  S.c[i].o=to;S.c[i].sg=false;S.c[i].hp=hpMax(i);S.u.push(mk('army',to,2000+S.c[i].lvl*1500,i));n++});
+ S.u=S.u.filter(u=>u.n>0);MEMO.clear();if(alive(to)&&N(to).capI==null){const c=names.map(x=>CI[x]).find(i=>i!=null&&S.c[i].o===to);if(c!=null)N(to).capI=c}
+ Object.keys(S.n).forEach(k=>{if(k!==to&&!S.n[k].dead&&!S.n[k].rebel&&!owned(k).length&&k!==S.me){S.n[k].dead=true;[...S.wars].forEach(w=>{if(w.split('|').includes(k))S.wars.delete(w)})}});
+ if(n)paintCells();return n}
+function H_peaceAll(k,list){(list||[...new Set(wars(k).map(root))]).forEach(r=>{if(alive(r)&&atWar(k,r))makePeace(k,r)})}
+function H_lead(k,name,title,quiet){if(!alive(k)||!N(k).ind||N(k).rebel)return;const z=N(k);z.lead=[name,title];if(!quiet)news(`${name} leads ${nm(k)}`,`${name} becomes ${title} of ${nm(k)}.`,{k})}
+function H_rename(k,n,f,gov,party){if(!alive(k))return;const z=N(k);z.n=n;z.n2=n;if(f){z.f=f;z.f2=f}if(gov)z.gov=gov;if(party)z.party=party;MEMO.clear();CL=null;citiesDirty=true}
+// a historical war: AI attackers get the usual 14-day warning when the player is the target
+function H_war(a,b,title,body){if(!alive(a)||!alive(b)||atWar(a,b)||allied(a,b))return;
+ if(a===S.me){paper(title,body+' History says war. What will you do?',a,[['Go to war',()=>declare(a,b,false,true,{hist:true})],['Keep the peace',()=>news(`${nm(a)} stays out`,'Your government chooses another path.',{k:a})]]);return}
+ news(title,body,{k:a,big:grp(b).includes(S.me)});declare(a,b,true,true,{hist:true})}
+function H_peace(a,b,title,body){if(!alive(a)||!alive(b)||!atWar(a,b))return;
+ if(a===S.me||b===S.me){const o=a===S.me?b:a;paper(title,body,o,[['Accept peace',()=>{makePeace(a,b);news(title,'The guns fall silent.',{k:o})}],['Fight on',()=>news('No peace',`${nm(S.me)} rejects the settlement.`,{k:S.me})]]);return}
+ makePeace(a,b);news(title,body,{k:a})}
+// independence for a colony (only if it is still somebody's colony)
+function H_free(k,lead,title,body){if(!alive(k)||N(k).ind)return;const z=N(k),over=z.overK;
+ const go=()=>{independence(k,true);if(lead)z.lead=[...lead];if(title)news(title,body||'',{k,big:k===S.me})};
+ if(over===S.me&&alive(over)){paper(`${nm(k)} demands independence`,`${body||''} Will you let ${nm(k)} go?`,k,[['Grant independence',go],['Refuse',()=>{independence(k,false);if(lead)z.lead=[...lead]}]]);return}go()}
+// split cities off a country into a new nation. Needs most of those cities still held by `from`.
+function H_split(from,k,d,names,title,body,minShare,noAsk){if(!alive(from))return false;const held=names.filter(n=>{const o=H_own(n);return o===from||(o&&o!=='X'&&root(o)===from)});
+ if(held.length<Math.max(1,Math.ceil(names.length*(minShare??.5))))return false;
+ const go=war=>{H_nat(k,d);H_give(held,k,o=>o===from||root(o)===from);if(!war){S.truce=S.truce||{};S.truce[pairK(from,k)]=S.day+365}news(title,body,{k,big:from===S.me||k===S.me});if(war)declare(from,k,false,true,{force:true})};
+ if(from===S.me&&!noAsk){paper(title,`${body} Do you accept?`,from,[['Accept (history)',()=>go(false)],['Refuse and fight',()=>go(true)]]);return true}
+ go(false);return true}
+// give back an occupier's conquests to their original owners
+function H_freeFrom(occ){Object.keys(S.n).forEach(k=>{const z=S.n[k];if(z.dead||z.overK!==occ||z.rebel)return;const d0=NATD[k];if(d0&&d0.overK===occ)return;if(d0&&d0.overK&&alive(d0.overK)){z.overK=d0.overK;z.over=d0.over;z.ind=false;z.gov='colony'}else{z.ind=true;z.overK=null;z.over=null;if(z.gov2)z.gov=z.gov2;z.st=d0?d0.st:'Independent state'}});MEMO.clear()}
+function H_liberate(occ){C.forEach(c=>{const st=S.c[c.i];if(st.o!==occ||c.o0===occ||c.o0==='X')return;const o0=c.o0;if(S.n[o0]&&S.n[o0].dead&&!H_revive(o0))return;if(!S.n[o0])return;H_give([c.name],o0,o=>o===occ)})}
+function H_fac(list,name){const L=list.filter(k=>alive(k)&&N(k).ind&&!N(k).rebel);if(L.length<2)return;const head=L[0];
+ L.slice(1).forEach(k=>{if(atWar(head,k))return;if(k===S.me||head===S.me){const o=k===S.me?head:k;chatIn(o,`${nm(o)} invites you to join the ${name}.`,[['Join '+name,'fac:'+o+':'+name],['Decline','no']]);return}formFac(head,k,name)});
+ if(alive(head)&&N(head).fac&&S.facs[N(head).fac])S.facs[N(head).fac].name=name;
+ news(`The ${name} is founded`,`${L.filter(k=>k!==S.me).map(nm).join(', ')} sign a common defence treaty.`,{k:head})}
+function H_red(k,leader,party){if(!alive(k)||k===S.me||N(k).gov==='com')return;const z=N(k);z.gov='com';z.party=party||'Communist Party';z.lead=[leader,'General Secretary'];z.parties=null;z.elecNext=null;news(`Communists take power in ${nm(k)}`,`${leader} heads a new people's government aligned with Moscow.`,{k})}
+function H_dem(k,leader,title){if(!alive(k)||k===S.me)return;const z=N(k);z.gov='dem';z.lead=[leader,title||'President'];news(`Democracy returns to ${nm(k)}`,`${leader} leads a freely elected government.`,{k})}
+const H_vs=(a,list)=>list.some(b=>alive(b)&&atWar(a,b));
+function finalScore(){S.over=true;setPlay(false);adBreak();const roots={};Object.keys(S.n).forEach(k=>{if(!alive(k)||N(k).rebel)return;const r=root(k);roots[r]=(roots[r]||0)+owned(k).length});
+ const rank=Object.entries(roots).sort((a,b)=>b[1]-a[1]),me=root(S.me),pos=rank.findIndex(r=>r[0]===me)+1;
+ $('#card').innerHTML=`<h2>26 December 1991: the Cold War is over</h2><p>${alive(S.me)?`${nm(S.me)} ends the century's great struggle ranked <b>#${pos||'—'}</b> of ${rank.length} powers, with ${owned(S.me).length} cities.`:`${nm(S.me)} did not survive to see 1991.`}</p><div class="kv">${rank.slice(0,8).map(([k,v],i)=>`<span>${i+1}. ${fg(k)} ${nm(k)}</span><b>${v} cities</b>`).join('')}</div><div class="g2"><button data-keep="1">Keep playing</button><button class="pri" data-again="1">New game</button></div>`;$('#ov').style.display='grid'}
+
+const LEADS=[
+ // United Kingdom
+ ['1940-05-10','GB','Winston Churchill','Prime Minister'],['1945-07-26','GB','Clement Attlee','Prime Minister'],['1951-10-26','GB','Winston Churchill','Prime Minister'],['1955-04-06','GB','Anthony Eden','Prime Minister'],['1957-01-10','GB','Harold Macmillan','Prime Minister'],['1963-10-19','GB','Alec Douglas-Home','Prime Minister'],['1964-10-16','GB','Harold Wilson','Prime Minister'],['1970-06-19','GB','Edward Heath','Prime Minister'],['1974-03-04','GB','Harold Wilson','Prime Minister'],['1976-04-05','GB','James Callaghan','Prime Minister'],['1979-05-04','GB','Margaret Thatcher','Prime Minister'],['1990-11-28','GB','John Major','Prime Minister'],
+ // France
+ ['1940-03-21','FR','Paul Reynaud','Prime Minister'],['1944-09-09','FR','Charles de Gaulle','Head of Provisional Government'],['1947-01-16','FR','Vincent Auriol','President'],['1959-01-08','FR','Charles de Gaulle','President'],['1969-06-20','FR','Georges Pompidou','President'],['1974-05-27','FR','Valéry Giscard d’Estaing','President'],['1981-05-21','FR','François Mitterrand','President'],
+ // Soviet Union / Russia
+ ['1953-03-05','V','Georgy Malenkov','Premier'],['1953-09-14','V','Nikita Khrushchev','First Secretary'],['1964-10-14','V','Leonid Brezhnev','General Secretary'],['1982-11-12','V','Yuri Andropov','General Secretary'],['1984-02-13','V','Konstantin Chernenko','General Secretary'],['1985-03-11','V','Mikhail Gorbachev','General Secretary'],
+ // Japan
+ ['1941-10-18','J','Tōjō Hideki','Prime Minister'],['1944-07-22','J','Koiso Kuniaki','Prime Minister'],['1945-04-07','J','Suzuki Kantarō','Prime Minister'],['1946-05-22','J','Yoshida Shigeru','Prime Minister'],['1954-12-10','J','Hatoyama Ichirō','Prime Minister'],['1957-02-25','J','Kishi Nobusuke','Prime Minister'],['1960-07-19','J','Ikeda Hayato','Prime Minister'],['1964-11-09','J','Satō Eisaku','Prime Minister'],['1972-07-07','J','Tanaka Kakuei','Prime Minister'],['1974-12-09','J','Miki Takeo','Prime Minister'],['1976-12-24','J','Fukuda Takeo','Prime Minister'],['1978-12-07','J','Ōhira Masayoshi','Prime Minister'],['1980-07-17','J','Suzuki Zenkō','Prime Minister'],['1982-11-27','J','Nakasone Yasuhiro','Prime Minister'],['1987-11-06','J','Takeshita Noboru','Prime Minister'],['1989-08-10','J','Kaifu Toshiki','Prime Minister'],['1991-11-05','J','Miyazawa Kiichi','Prime Minister'],
+ // Germany
+ ['1945-04-30','DE','Karl Dönitz','Reich President'],['1949-09-15','DE','Konrad Adenauer','Chancellor'],['1963-10-16','DE','Ludwig Erhard','Chancellor'],['1966-12-01','DE','Kurt Georg Kiesinger','Chancellor'],['1969-10-21','DE','Willy Brandt','Chancellor'],['1974-05-16','DE','Helmut Schmidt','Chancellor'],['1982-10-01','DE','Helmut Kohl','Chancellor'],
+ ['1971-05-03','DD','Erich Honecker','General Secretary'],['1989-10-18','DD','Egon Krenz','General Secretary'],
+ // Italy, Spain, Portugal, Greece, Turkey
+ ['1943-07-25','IT','Pietro Badoglio','Prime Minister'],['1945-12-10','IT','Alcide De Gasperi','Prime Minister'],['1963-12-04','IT','Aldo Moro','Prime Minister'],['1983-08-04','IT','Bettino Craxi','Prime Minister'],['1989-07-23','IT','Giulio Andreotti','Prime Minister'],
+ ['1939-04-01','ES','Francisco Franco','Caudillo'],['1976-07-03','ES','Adolfo Suárez','Prime Minister'],['1982-12-02','ES','Felipe González','Prime Minister'],
+ ['1968-09-27','PT','Marcelo Caetano','Prime Minister'],['1976-07-23','PT','Mário Soares','Prime Minister'],['1985-11-06','PT','Aníbal Cavaco Silva','Prime Minister'],
+ ['1950-05-22','Y','Celâl Bayar','President'],['1960-05-27','Y','Cemal Gürsel','Head of State'],['1980-09-12','Y','Kenan Evren','Head of State'],['1989-11-09','Y','Turgut Özal','President'],
+ // Eastern Europe
+ ['1956-10-21','PL','Władysław Gomułka','First Secretary'],['1970-12-20','PL','Edward Gierek','First Secretary'],['1981-10-18','PL','Wojciech Jaruzelski','First Secretary'],['1990-12-22','PL','Lech Wałęsa','President'],
+ ['1968-01-05','CS','Alexander Dubček','First Secretary'],['1969-04-17','CS','Gustáv Husák','General Secretary'],['1989-12-29','CS','Václav Havel','President'],
+ ['1956-11-04','HU','János Kádár','General Secretary'],['1990-05-23','HU','József Antall','Prime Minister'],
+ ['1965-03-22','RO','Nicolae Ceaușescu','General Secretary'],['1989-12-22','RO','Ion Iliescu','President'],
+ ['1954-03-04','BG','Todor Zhivkov','General Secretary'],['1989-11-10','BG','Petar Mladenov','President'],
+ ['1945-11-29','YU','Josip Broz Tito','President'],['1980-05-04','YU','Collective Presidency','Presidency'],
+ ['1944-11-29','AL','Enver Hoxha','First Secretary'],['1985-04-11','AL','Ramiz Alia','First Secretary'],
+ // China
+ ['1978-12-22','Q','Deng Xiaoping','Paramount Leader'],['1975-04-05','C','Yen Chia-kan','President'],['1978-05-20','C','Chiang Ching-kuo','President'],['1988-01-13','C','Lee Teng-hui','President'],
+ // South & South-East Asia
+ ['1964-06-09','I','Lal Bahadur Shastri','Prime Minister'],['1966-01-24','I','Indira Gandhi','Prime Minister'],['1977-03-24','I','Morarji Desai','Prime Minister'],['1980-01-14','I','Indira Gandhi','Prime Minister'],['1984-10-31','I','Rajiv Gandhi','Prime Minister'],['1989-12-02','I','V. P. Singh','Prime Minister'],['1991-06-21','I','P. V. Narasimha Rao','Prime Minister'],
+ ['1951-10-16','PK','Khawaja Nazimuddin','Prime Minister'],['1958-10-27','PK','Ayub Khan','President'],['1969-03-25','PK','Yahya Khan','President'],['1971-12-20','PK','Zulfikar Ali Bhutto','President'],['1977-07-05','PK','Zia-ul-Haq','President'],['1988-12-02','PK','Benazir Bhutto','Prime Minister'],['1990-11-06','PK','Nawaz Sharif','Prime Minister'],
+ ['1975-08-15','BD','Ziaur Rahman','President'],['1982-03-24','BD','Hussain Muhammad Ershad','President'],
+ ['1967-03-12','D','Suharto','President'],
+ ['1970-09-22','M','Tun Abdul Razak','Prime Minister'],['1976-01-15','M','Hussein Onn','Prime Minister'],['1981-07-16','M','Mahathir Mohamad','Prime Minister'],
+ ['1948-04-17','P','Elpidio Quirino','President'],['1953-12-30','P','Ramon Magsaysay','President'],['1957-03-18','P','Carlos P. Garcia','President'],['1961-12-30','P','Diosdado Macapagal','President'],['1965-12-30','P','Ferdinand Marcos','President'],['1986-02-25','P','Corazon Aquino','President'],
+ ['1938-12-16','S','Plaek Phibunsongkhram','Prime Minister'],['1959-02-09','S','Sarit Thanarat','Prime Minister'],['1963-12-09','S','Thanom Kittikachorn','Prime Minister'],['1980-03-03','S','Prem Tinsulanonda','Prime Minister'],['1988-08-04','S','Chatichai Choonhavan','Prime Minister'],['1991-03-02','S','Anand Panyarachun','Prime Minister'],
+ ['1962-03-02','R','Ne Win','Chairman'],['1988-09-18','R','Saw Maung','Chairman'],
+ ['1969-09-02','F','Lê Duẩn','General Secretary'],['1967-10-31','SV','Nguyễn Văn Thiệu','President'],
+ ['1961-05-16','K','Park Chung-hee','President'],['1980-09-01','K','Chun Doo-hwan','President'],['1988-02-25','K','Roh Tae-woo','President'],
+ // Australia
+ ['1939-04-26','A','Robert Menzies','Prime Minister'],['1941-10-07','A','John Curtin','Prime Minister'],['1945-07-13','A','Ben Chifley','Prime Minister'],['1949-12-19','A','Robert Menzies','Prime Minister'],['1966-01-26','A','Harold Holt','Prime Minister'],['1968-01-10','A','John Gorton','Prime Minister'],['1972-12-05','A','Gough Whitlam','Prime Minister'],['1975-11-11','A','Malcolm Fraser','Prime Minister'],['1983-03-11','A','Bob Hawke','Prime Minister'],['1991-12-20','A','Paul Keating','Prime Minister'],
+ // Middle East
+ ['1941-09-16','E','Mohammad Reza Pahlavi','Shah'],['1989-06-04','E','Ali Khamenei','Supreme Leader'],
+ ['1968-07-17','Z','Ahmed Hassan al-Bakr','President'],['1979-07-16','Z','Saddam Hussein','President'],
+ ['1954-11-14','EG','Gamal Abdel Nasser','President'],['1970-10-15','EG','Anwar Sadat','President'],['1981-10-14','EG','Hosni Mubarak','President'],
+ ['1953-11-09','SA','King Saud','King'],['1964-11-02','SA','King Faisal','King'],['1975-03-25','SA','King Khalid','King'],['1982-06-13','SA','King Fahd','King'],
+ ['1963-06-26','IL','Levi Eshkol','Prime Minister'],['1969-03-17','IL','Golda Meir','Prime Minister'],['1974-06-03','IL','Yitzhak Rabin','Prime Minister'],['1977-06-20','IL','Menachem Begin','Prime Minister'],['1983-10-10','IL','Yitzhak Shamir','Prime Minister'],
+ ['1970-07-23','OM','Sultan Qaboos','Sultan'],['1952-08-11','JO','King Hussein','King'],
+ ['1973-07-17','AF','Mohammed Daoud Khan','President'],['1979-12-27','AF','Babrak Karmal','General Secretary'],['1986-05-04','AF','Mohammad Najibullah','President'],
+ ['1969-09-01','LY','Muammar Gaddafi','Leader of the Revolution']
+];
+
+const HIST2=[
+ ['1939-06-24','S',()=>{if(N('S').n==='Siam')H_rename('S','Thailand');news('Siam becomes Thailand','The government renames the country Prathet Thai, “land of the free”.',{k:'S'})}],
+ // ----- the Second World War follows history unless the player changes it -----
+ ['1940-04-09','DE',()=>{if(N('DE').gov!=='fas'||!H_vs('DE',['GB','FR']))return;H_war('DE','DK','Germany invades Denmark','Operation Weserübung: German troops cross the Danish border.');H_war('DE','NO','Germany invades Norway','German forces land at Oslo, Bergen, Trondheim and Narvik.')}],
+ ['1940-05-10','DE',()=>{if(N('DE').gov!=='fas'||!H_vs('DE',['GB','FR']))return;['NL','BE','LU'].forEach(k=>H_war('DE',k,'Blitzkrieg in the West',`German armies sweep into ${alive(k)?nm(k):'the Low Countries'}.`))}],
+ ['1940-06-10','IT',()=>{if(N('IT').gov!=='fas'||!atWar('DE','FR'))return;H_war('IT','FR','Italy declares war on France','Mussolini joins Hitler’s war as France reels.')}],
+ ['1940-06-17','V',()=>{if(N('V').gov!=='com')return;['EE','LV','LT'].forEach(k=>{if(!alive(k)||k===S.me||N(k).fac||atWar(k,'V')||troops(k)>troops('V')*.3)return;news(`The Soviet Union occupies ${nm(k)}`,`Red Army troops march in; a Soviet republic is proclaimed.`,{k:'V'});applyTerms(k,'V','annex')});paintCells()}],
+ ['1940-10-28','IT',()=>{if(N('IT').gov!=='fas'||!atWar('IT','GB'))return;H_war('IT','GR','Italy invades Greece','Italian troops cross from Albania. The Greeks answer “Ochi!”')}],
+ ['1941-04-06','DE',()=>{if(N('DE').gov!=='fas'||!atWar('DE','GB'))return;H_war('DE','YU','Germany invades Yugoslavia','The Luftwaffe bombs Belgrade.')}],
+ ['1941-06-22','DE',()=>{if(N('DE').gov!=='fas'||!alive('V')||atWar('DE','V'))return;H_war('DE','V','Operation Barbarossa','Three million German soldiers invade the Soviet Union along a front from the Baltic to the Black Sea.')}],
+ ['1941-12-08','J',()=>{if(!atWar('J','C')||N('J').gov!=='auth')return;H_war('J','GB','Japan strikes south','Japanese forces attack British Malaya and Hong Kong hours after the raid on Pearl Harbor.');if(alive('NL'))H_war('J','NL','War in the Indies','Japan declares war on the Netherlands to seize the oil of the East Indies.')}],
+ ['1943-09-08','IT',()=>{if(N('IT').gov!=='fas'||allied('IT',S.me)&&S.me!=='IT')return;if(S.me==='IT'&&!H_vs('IT',['GB','FR','V','GR']))return;if(S.me==='IT'){paper('Italy’s armistice?','Mussolini has fallen. Badoglio’s government can sign an armistice with the Allies.','IT',[['Sign the armistice',()=>{H_peaceAll('IT');N('IT').gov='auth'}],['Fight on',()=>{}]]);return}
+   H_peaceAll('IT');H_freeFrom('IT');H_liberate('IT');N('IT').gov='auth';news('Italy surrenders','Badoglio signs an armistice; Italy changes sides.',{k:'IT',big:true})}],
+ ['1945-05-08','DE',()=>{if(N('DE').gov!=='fas')return;if((S.me==='DE'||allied('DE',S.me))&&!H_vs('DE',['GB','FR','V']))return;if(allied('DE',S.me)&&S.me!=='DE')return;const go=()=>{H_on().deEnd=1;H_peaceAll('DE');['IT','HU','RO','BG'].forEach(k=>{if(alive(k)&&k!==S.me)H_peaceAll(k)});H_freeFrom('DE');H_freeFrom('IT');H_liberate('DE');H_liberate('IT');H_give(['Königsberg'],'V',o=>o==='DE'&&alive('V'));if(alive('PL'))H_give(['Breslau','Stettin'],'PL',o=>o==='DE');N('DE').gov='dem';N('DE').lead=['Allied Control Council','Military Government'];N('DE').party='Allied occupation';N('DE').fac=null;
+   news('VICTORY IN EUROPE','Germany surrenders unconditionally. The occupied nations are free again; Germany is divided into Allied zones.',{k:'DE',big:true})};
+   if(S.me==='DE'){paper('The end in Berlin?','The Reich is collapsing. Surrender, as history did, or fight on?','DE',[['Surrender (history)',go],['Fight on',()=>{}]]);return}go()}],
+ ['1945-08-15','J',()=>{if(N('J').gov==='dem')return;if(S.me==='J'&&!H_vs('J',['C','V','GB','A','NL','Q']))return;if(allied('J',S.me)&&S.me!=='J')return;const go=()=>{H_on().jEnd=1;H_peaceAll('J');H_freeFrom('J');H_liberate('J');
+    if(alive('K')&&!N('K').ind&&N('K').overK==='J'){independence('K',true);N('K').lead=['People’s Committee','Provisional Government']}
+    if(alive('T')&&!N('T').ind&&alive('C')){H_give(C.filter(c=>c.o0==='T').map(c=>c.name),'C',o=>o==='T'||o==='J')}
+    if(alive('U')&&!N('U').ind&&alive('C')){H_give(C.filter(c=>c.o0==='U').map(c=>c.name),'C',o=>o==='U'||o==='J')}
+    H_give(['Toyohara'],'V',o=>o==='J'&&alive('V'));N('J').gov='dem';N('J').lead=['Douglas MacArthur','Supreme Commander (occupation)'];N('J').fac=null;
+    news('JAPAN SURRENDERS','Emperor Hirohito broadcasts the surrender. Korea is liberated and Taiwan and Manchuria return to China.',{k:'J',big:true})};
+   if(S.me==='J'){paper('Surrender?','Two atomic bombs and a Soviet invasion: the cabinet must decide.','J',[['Accept surrender (history)',go],['Fight on',()=>{}]]);return}go()}],
+ ['1945-08-17','D',()=>{if(alive('D')&&!N('D').ind)news('Sukarno proclaims Indonesian independence','In Jakarta, Sukarno and Hatta read the proclamation. The Dutch refuse to accept it.',{k:'D',big:S.me==='D'})}],
+ ['1945-09-02','F',()=>{if(alive('F')&&!N('F').ind)news('Ho Chi Minh declares Vietnam independent','In Hanoi’s Ba Đình Square the Viet Minh proclaim the Democratic Republic of Vietnam.',{k:'F',big:S.me==='F'})}],
+ // ----- communist Eastern Europe (only if the Red Army beat Germany) -----
+ ['1946-02-01','V',()=>{if(!H_on().deEnd||N('V').gov!=='com')return;[['PL','Bolesław Bierut','Polish Workers’ Party'],['RO','Gheorghe Gheorghiu-Dej','Romanian Communist Party'],['BG','Georgi Dimitrov','Bulgarian Communist Party'],['AL','Enver Hoxha','Party of Labour'],['YU','Josip Broz Tito','League of Communists']].forEach(([k,l,p])=>H_red(k,l,p))}],
+ ['1948-02-25','CS',()=>{if(!H_on().deEnd)return;H_red('CS','Klement Gottwald','Communist Party of Czechoslovakia')}],
+ ['1949-08-20','HU',()=>{if(!H_on().deEnd)return;H_red('HU','Mátyás Rákosi','Hungarian Working People’s Party')}],
+ // ----- China -----
+ ['1946-06-26','Q',()=>{if(!alive('C')||atWar('C','Q')||!H_on().jEnd)return;if(allied('C','Q')){N('C').fac=null;N('Q').fac=null;MEMO.clear()}if(S.me==='C'||S.me==='Q'){news('Civil war returns to China','The truce collapses.',{k:'Q',big:true})}declare('Q','C',false,true,{force:true});news('CHINESE CIVIL WAR RESUMES','With Japan gone, Nationalists and Communists fight for China.',{k:'Q'})}],
+ ['1949-10-01','Q',()=>{if(!alive('C')||!atWar('C','Q'))return;const main=C.filter(c=>S.c[c.i].o==='C'&&!['Taipei','Taichung','Tainan','Kaohsiung','Hualien'].includes(c.name)).map(c=>c.name);
+   const go=()=>{H_rename('Q','People’s Republic of China','prc','com','Chinese Communist Party');N('Q').lead=['Mao Zedong','Chairman'];N('Q').st='Communist state';
+    const hasTw=['Taipei','Taichung','Tainan','Kaohsiung','Hualien'].some(n=>H_own(n)==='C');H_give(main.filter(n=>hasTw||n!=='Haikou'),'Q',o=>o==='C');if(alive('C')){N('C').capI=null;H_rename('C','Republic of China (Taiwan)');H_peaceAll('C',['Q'])}
+    news('THE PEOPLE’S REPUBLIC OF CHINA','From Tiananmen, Mao Zedong proclaims the People’s Republic. Chiang Kai-shek’s government flees to Taiwan.',{k:'Q',big:true})};
+   if(S.me==='C'){paper('Retreat to Taiwan?','The Communists are sweeping the mainland.','C',[['Retreat to Taiwan (history)',go],['Fight on the mainland',()=>{}]]);return}go()}],
+ ['1949-12-01','XJ',()=>{if(alive('Q')&&N('Q').gov==='com'&&N('Q').n.includes('People')&&'XJ'!==S.me){H_give(C.filter(c=>c.o0==='XJ').map(c=>c.name),'Q',o=>o==='XJ');news('Xinjiang joins the People’s Republic','The provincial government accepts Beijing’s rule.',{k:'Q'})}}],
+ ['1950-10-07','TB',()=>{if(alive('Q')&&N('Q').n.includes('People'))H_war('Q','TB','China invades Tibet','The People’s Liberation Army crosses into eastern Tibet at Chamdo.')}],
+ ['1951-05-23','TB',()=>{if(alive('Q')&&atWar('Q','TB')&&'TB'!==S.me){applyTerms('TB','Q','annex');news('Tibet signs the Seventeen Point Agreement','Lhasa accepts Chinese sovereignty.',{k:'Q'});paintCells()}}],
+ ['1962-10-20','I',()=>{if(alive('Q')&&N('Q').n.includes('People')&&N('I').ind)H_war('Q','I','Sino-Indian War','Chinese troops attack in the Himalayas.')}],
+ ['1962-11-21','I',()=>H_peace('Q','I','China declares a ceasefire','Beijing announces a unilateral ceasefire and pulls back.')],
+ ['1966-05-16','Q',()=>{if(N('Q').n.includes('People')){N('Q').stab-=15;news('The Cultural Revolution','Mao launches a campaign against “bourgeois” elements; Red Guards spread chaos. (China: stability −15)',{k:'Q'})}}],
+ ['1989-06-04','Q',()=>{if(N('Q').n.includes('People')){N('Q').stab-=10;news('Tiananmen Square','Troops clear protesters from the heart of Beijing. (China: stability −10)',{k:'Q'})}}],
+ // ----- Korea -----
+ ['1948-08-15','K',()=>{if(!alive('K')||!N('K').ind||!H_on().jEnd)return;H_rename('K','South Korea','kr','dem','Liberal Party');N('K').lead=['Syngman Rhee','President'];
+   H_split('K','KP',{n:'North Korea',col:'#7d2a2a',f:'kp',gov:'com',lead:['Kim Il-sung','Premier'],party:'Workers’ Party of Korea',st:'Communist state'},['Pyongyang','Hamhung','Chongjin','Sinuiju'],'Korea is divided','The Democratic People’s Republic of Korea is proclaimed in Pyongyang under Kim Il-sung; the Republic of Korea rules the south.')}],
+ ['1950-06-25','KP',()=>H_war('KP','K','THE KOREAN WAR','North Korean tanks cross the 38th parallel and race towards Seoul.')],
+ ['1953-07-27','KP',()=>H_peace('KP','K','Armistice in Korea','An armistice is signed at Panmunjom. The peninsula stays divided.')],
+ // ----- India, Pakistan, Ceylon, Burma -----
+ ['1947-08-15','I',()=>{if(!alive('I')||N('I').ind)return;H_free('I',['Jawaharlal Nehru','Prime Minister'],'India is free','At midnight Nehru speaks of India’s “tryst with destiny”.');if(!N('I').ind)return;
+   H_split('I','PK',{n:'Pakistan',col:'#2f7d4a',f:'pk',gov:'dem',lead:['Muhammad Ali Jinnah','Governor-General'],party:'Muslim League',st:'Dominion'},['Karachi','Lahore','Peshawar','Quetta','Dacca','Chittagong'],'Partition: Pakistan is born','The Muslim-majority provinces form Pakistan under Jinnah, in two wings 1,500 km apart.')}],
+ ['1947-10-22','PK',()=>{if(alive('PK')&&alive('I')){S.op.PK=(S.op.PK||0)-30;news('War over Kashmir','Tribal forces backed by Pakistan advance on Srinagar; India airlifts troops in. The fighting stays in the mountains.',{k:'PK'})}}],
+ ['1949-01-01','PK',()=>H_peace('PK','I','Ceasefire in Kashmir','A UN ceasefire divides Kashmir along the front line.')],
+ ['1965-08-05','PK',()=>{if(alive('PK')&&alive('I'))news('Indo-Pakistani War of 1965','Fighting erupts again in Kashmir before a Soviet-brokered ceasefire.',{k:'PK'})}],
+ ['1965-09-23','PK',()=>H_peace('PK','I','Tashkent ceasefire','Soviet mediation ends the 1965 war.')],
+ ['1971-12-03','PK',()=>H_war('PK','I','War for Bangladesh','Pakistan strikes Indian airfields; India intervenes in East Pakistan.')],
+ ['1971-12-16','PK',()=>{H_split('PK','BD',{n:'Bangladesh',col:'#1e7a52',f:'bd',gov:'dem',lead:['Sheikh Mujibur Rahman','Prime Minister'],party:'Awami League'},['Dacca','Chittagong'],'Bangladesh is born','Pakistan’s army surrenders in Dacca; East Pakistan becomes Bangladesh.',.5);H_peace('PK','I','The 1971 war ends','A ceasefire holds in the west.')}],
+ ['1948-01-04','R',()=>H_free('R',['U Nu','Prime Minister'],'Burma becomes independent','Burma leaves the British Empire as a republic.')],
+ ['1948-02-04','GB',()=>{if(H_own('Colombo')==='GB')H_split('GB','LK',{n:'Ceylon',col:'#a8742e',f:'lk',gov:'dem',lead:['D. S. Senanayake','Prime Minister'],party:'United National Party'},['Colombo'],'Ceylon becomes independent','Ceylon gains dominion status.')}],
+ // ----- Philippines, Indonesia -----
+ ['1946-07-04','P',()=>H_free('P',['Manuel Roxas','President'],'The Philippines becomes independent','The Republic of the Philippines is proclaimed in Manila.')],
+ ['1949-12-27','D',()=>H_free('D',['Sukarno','President'],'The Netherlands recognises Indonesia','After four years of war the Dutch transfer sovereignty to the United States of Indonesia.')],
+ ['1975-12-07','D',()=>{if(alive('D')&&N('D').ind&&H_own('Dili')==='PT'&&'PT'!==S.me){H_give(['Dili'],'D',o=>o==='PT');news('Indonesia invades East Timor','Indonesian troops land at Dili days after the Portuguese withdrawal.',{k:'D'})}}],
+ // ----- Malaya, Singapore, Brunei -----
+ ['1957-08-31','M',()=>{if(!alive('M')||N('M').ind)return;const bor=['Kuching','Sibu','Miri','Jesselton','Sandakan'];if(N('M').overK==='GB'&&alive('GB'))H_give(bor,'GB',o=>o==='M');
+   H_free('M',['Tunku Abdul Rahman','Prime Minister'],'MERDEKA!','At Stadium Merdeka, Tunku Abdul Rahman cries “Merdeka!” seven times. The Federation of Malaya is independent.');if(N('M').ind)H_rename('M','Federation of Malaya','my')}],
+ ['1959-06-03','G',()=>{if(alive('G')&&!N('G').ind){N('G').lead=['Lee Kuan Yew','Prime Minister'];news('Singapore wins self-government','Lee Kuan Yew’s People’s Action Party takes office.',{k:'G'})}}],
+ ['1963-09-16','M',()=>{if(!alive('M')||!N('M').ind)return;const bor=['Kuching','Sibu','Miri','Jesselton','Sandakan'];const go=()=>{H_give(bor,'M',o=>o==='GB');if(alive('G')&&!N('G').ind&&'G'!==S.me)H_give(['Singapore'],'M',o=>o==='G');H_rename('M','Malaysia','my');N('M').st='Federation';news('MALAYSIA IS FORMED','Malaya, Singapore, Sarawak and Sabah unite as Malaysia.',{k:'M',big:S.me==='M'||S.me==='G'})};
+   if(S.me==='GB'){paper('Malaysia?','London is asked to hand Sarawak, Sabah and Singapore to the new federation.','M',[['Agree (history)',go],['Refuse',()=>{}]]);return}go()}],
+ ['1963-09-20','D',()=>{if(N('M').n==='Malaysia'&&alive('D')){S.op.D=(S.op.D||0)-20;news('Konfrontasi','Sukarno vows to “crush Malaysia”; raids hit Borneo.',{k:'D'})}}],
+ ['1965-08-09','M',()=>{if(H_own('Singapore')!=='M')return;const go=()=>{H_nat('G',{n:'Singapore',col:'#d03a3a',f:'sg',gov:'dem',lead:['Lee Kuan Yew','Prime Minister'],party:'People’s Action Party'});H_rename('G','Singapore','sg','dem','People’s Action Party');N('G').ind=true;N('G').overK=null;H_give(['Singapore'],'G',o=>o==='M');S.truce=S.truce||{};S.truce[pairK('M','G')]=S.day+3650;news('SINGAPORE LEAVES MALAYSIA','A tearful Lee Kuan Yew announces that Singapore is a sovereign nation.',{k:'G',big:S.me==='M'||S.me==='G'})};
+   if(S.me==='M'){paper('Separate from Singapore?','Tension between Kuala Lumpur and Singapore has become unbearable.','M',[['Let Singapore go (history)',go],['Keep Singapore',()=>{}]]);return}go()}],
+ ['1984-01-01','B',()=>H_free('B',['Sultan Hassanal Bolkiah','Sultan'],'Brunei becomes independent','Brunei Darussalam ends British protection.')],
+ // ----- Indochina -----
+ ['1954-07-21','F',()=>{if(!alive('F')||N('F').ind||N('F').overK!=='FR')return;if(S.me==='FR'){news('Dien Bien Phu','France’s fortress falls; the Geneva conference meets.',{k:'F',big:true})}
+   independence('F',true);H_rename('F','North Vietnam','vm','com','Workers’ Party of Vietnam');N('F').lead=['Ho Chi Minh','President'];
+   H_split('F','SV',{n:'South Vietnam',col:'#d9b330',f:'svn',gov:'auth',lead:['Ngô Đình Diệm','Prime Minister'],party:'Can Lao Party'},['Saigon','Hue','Tourane','Nha Trang','Dalat'],'Vietnam divided at Geneva','France leaves Indochina. Vietnam is split at the 17th parallel.');
+   H_split('F','LA',{n:'Laos',col:'#7b4fb0',f:'la',gov:'mon',lead:['Sisavang Vong','King'],party:'Royal Lao Government'},['Vientiane','Luang Prabang','Savannakhet'],'Laos independent','The Kingdom of Laos is fully independent.');
+   H_split('F','KH',{n:'Cambodia',col:'#3b6fb0',f:'kh',gov:'mon',lead:['Norodom Sihanouk','King'],party:'Sangkum'},['Phnom Penh','Battambang'],'Cambodia independent','King Sihanouk’s Cambodia is independent.')}],
+ ['1964-08-02','F',()=>{if(alive('SV')&&N('F').n==='North Vietnam')H_war('F','SV','THE VIETNAM WAR','After the Gulf of Tonkin incident the war in the South becomes an open conflict.')}],
+ ['1968-01-30','F',()=>{if(atWar('F','SV')){N('SV').stab-=10;news('The Tet Offensive','Communist forces strike cities across the South. (South Vietnam: stability −10)',{k:'F'})}}],
+ ['1975-04-17','KH',()=>{if(alive('KH')&&'KH'!==S.me){const z=N('KH');z.gov='com';z.lead=['Pol Pot','General Secretary'];z.party='Khmer Rouge';z.stab-=25;H_rename('KH','Democratic Kampuchea');news('The Khmer Rouge take Phnom Penh','Cities are emptied; a reign of terror begins. (Cambodia: stability −25)',{k:'KH'})}}],
+ ['1975-04-30','SV',()=>{if(!alive('F')||!atWar('F','SV'))return;if(S.me==='SV'){news('Saigon under siege','North Vietnamese tanks approach.',{k:'F',big:true});return}applyTerms('SV','F','annex');H_rename('F','Vietnam','vn');news('FALL OF SAIGON','North Vietnamese tanks break through the gates of the presidential palace. Vietnam is reunified.',{k:'F',big:true});paintCells()}],
+ ['1978-12-25','F',()=>{if(alive('KH')&&N('KH').n==='Democratic Kampuchea')H_war('F','KH','Vietnam invades Cambodia','Vietnamese forces drive out the Khmer Rouge.')}],
+ // ----- Middle East -----
+ ['1943-11-22','L',()=>{if(H_own('Beirut')==='L'&&!N('L').ind&&N('L').overK==='FR')H_split('L','LB',{n:'Lebanon',col:'#3f9b6b',f:'lb',gov:'dem',lead:['Bechara El Khoury','President'],party:'Constitutional Bloc'},['Beirut'],'Lebanon becomes independent','France gives way to the National Pact government in Beirut.')}],
+ ['1946-04-17','L',()=>H_free('L',['Shukri al-Quwatli','President'],'Syria is independent','The last French troops leave Damascus.')],
+ ['1946-05-25','W',()=>{if(H_own('Amman')==='W')H_split('W','JO',{n:'Jordan',col:'#5a7a3a',f:'jo',gov:'mon',lead:['King Abdullah I','King'],party:'Royal government'},['Amman'],'The Hashemite Kingdom of Jordan','Transjordan becomes an independent kingdom.')}],
+ ['1948-05-14','W',()=>{if(!alive('W')||N('W').ind)return;const go=()=>{if(alive('EG'))H_give(['Gaza'],'EG',o=>o==='W');H_nat('IL',{n:'Israel',col:'#4f7bd1',f:'il',gov:'dem',lead:['David Ben-Gurion','Prime Minister'],party:'Mapai'});H_give(['Jaffa','Haifa','Jerusalem'],'IL',o=>o==='W');
+    news('THE STATE OF ISRAEL','David Ben-Gurion declares the independence of Israel as the British Mandate ends.',{k:'IL',big:S.me==='W'||S.me==='GB'})};go();
+   H_boost('IL',['Jaffa','Haifa','Jerusalem'],Math.max(60000,['EG','JO','L','Z'].filter(alive).reduce((a,k)=>a+troops(k),0)*.6));['EG','JO','L','Z'].forEach(k=>{if(alive(k)&&k!==S.me&&N(k).ind&&root(k)===k&&!N(k).fac&&!atWar(k,'IL'))declare(k,'IL',true,true,{hist:true})});news('The First Arab–Israeli War','Arab armies cross into the former Mandate.',{k:'EG'})}],
+ ['1949-07-20','IL',()=>['EG','JO','L','Z'].forEach(k=>H_peace(k,'IL','Armistice with Israel',`${alive(k)?nm(k):'An Arab state'} signs an armistice with Israel.`))],
+ ['1951-12-24','IT',()=>{if(['Tripoli','Benghazi','Tobruk'].some(n=>H_own(n)==='IT'||H_own(n)==='GB'))H_split(H_own('Tripoli')||'IT','LY',{n:'Libya',col:'#3f7d3f',f:'ly',gov:'mon',lead:['King Idris','King'],party:'Senussi monarchy'},['Tripoli','Benghazi','Tobruk'],'Libya becomes independent','King Idris proclaims the United Kingdom of Libya.',.34)}],
+ ['1952-07-23','EG',()=>{if(alive('EG')&&N('EG').gov!=='com'&&'EG'!==S.me){const z=N('EG');z.gov='auth';z.lead=['Mohamed Naguib','President'];z.party='Free Officers';news('Revolution in Egypt','The Free Officers depose King Farouk.',{k:'EG'})}}],
+ ['1956-10-29','IL',()=>{if(alive('EG')&&alive('IL')){H_war('IL','EG','The Suez Crisis','Israel strikes into Sinai after Nasser nationalises the Suez Canal; Britain and France intervene.');if(alive('GB')&&!atWar('GB','EG')&&'GB'!==S.me)declare('GB','EG',true,true,{hist:true})}}],
+ ['1956-11-07','EG',()=>{['IL','GB','FR'].forEach(k=>H_peace(k,'EG','Ceasefire at Suez','Under American and Soviet pressure the invaders halt.'))}],
+ ['1958-07-14','Z',()=>{if(alive('Z')&&'Z'!==S.me){const z=N('Z');z.gov='auth';z.lead=['Abd al-Karim Qasim','Prime Minister'];z.party='Free Officers';news('Revolution in Iraq','The monarchy is overthrown in Baghdad.',{k:'Z'})}}],
+ ['1961-06-19','KW',()=>H_free('KW',['Sheikh Abdullah Al-Salim Al-Sabah','Emir'],'Kuwait becomes independent','The British protectorate ends.')],
+ ['1967-06-05','IL',()=>{['EG','JO','L'].forEach(k=>H_war('IL',k,'The Six-Day War','Israel launches a pre-emptive strike against its neighbours.'))}],
+ ['1967-06-10','IL',()=>{['EG','JO','L'].forEach(k=>H_peace('IL',k,'Ceasefire after six days','Israel now holds Sinai, the West Bank, Gaza and the Golan.'));if(alive('IL')&&'EG'!==S.me)H_give(['Gaza'],'IL',o=>o==='EG')}],
+ ['1971-09-03','QA',()=>H_free('QA',['Sheikh Ahmad bin Ali Al Thani','Emir'],'Qatar becomes independent','Britain withdraws from the Gulf.')],
+ ['1971-12-02','TS',()=>{H_free('TS',['Sheikh Zayed bin Sultan','President'],'The United Arab Emirates','Six emirates form a federation.');if(alive('TS')&&N('TS').ind)H_rename('TS','United Arab Emirates','uae')}],
+ ['1973-10-06','EG',()=>{['EG','L'].forEach(k=>H_war(k,'IL','The Yom Kippur War','Egypt and Syria attack on the holiest day of the Jewish year.'))}],
+ ['1973-10-25','EG',()=>{['EG','L'].forEach(k=>H_peace(k,'IL','Ceasefire in the Middle East','The superpowers force a ceasefire.'))}],
+ ['1979-02-11','E',()=>{if(!alive('E')||'E'===S.me)return;const z=N('E');z.gov='auth';z.lead=['Ruhollah Khomeini','Supreme Leader'];z.party='Islamic Republican Party';z.stab-=15;H_rename('E','Islamic Republic of Iran','irn');news('THE IRANIAN REVOLUTION','The Shah flees; Ayatollah Khomeini returns to Tehran in triumph. (Iran: stability −15)',{k:'E',big:true})}],
+ ['1980-09-22','Z',()=>H_war('Z','E','The Iran–Iraq War','Saddam Hussein’s army invades Khuzestan.')],
+ ['1988-08-20','Z',()=>H_peace('Z','E','Ceasefire in the Gulf','After eight years and half a million dead, Iran and Iraq accept a UN ceasefire.')],
+ ['1990-08-02','Z',()=>H_war('Z','KW','IRAQ INVADES KUWAIT','Iraqi tanks roll into Kuwait City.')],
+ ['1991-02-28','KW',()=>{if(H_own('Kuwait')==='Z'&&'Z'!==S.me){H_revive('KW');H_give(['Kuwait'],'KW',o=>o==='Z');H_peace('Z','KW','Kuwait liberated','A US-led coalition drives Iraq out of Kuwait.')}}],
+ ['1991-02-28','Z',()=>H_peace('Z','KW','Kuwait liberated','A US-led coalition drives Iraq out of Kuwait.')],
+ ['1960-08-16','GB',()=>{if(H_own('Nicosia')==='GB')H_split('GB','CY',{n:'Cyprus',col:'#c58b3a',f:'cy',gov:'dem',lead:['Archbishop Makarios III','President'],party:'Government of Cyprus'},['Nicosia'],'Cyprus becomes independent','The Republic of Cyprus is proclaimed.')}],
+ ['1964-09-21','GB',()=>{if(H_own('Valletta')==='GB')H_split('GB','MT',{n:'Malta',col:'#b03a3a',f:'mt',gov:'dem',lead:['George Borg Olivier','Prime Minister'],party:'Nationalist Party'},['Valletta'],'Malta becomes independent','Malta leaves British rule.')}],
+ ['1967-11-30','GB',()=>{if(H_own('Aden')==='GB')H_split('GB','YS',{n:'South Yemen',col:'#7a3030',f:'ys',gov:'com',lead:['Qahtan al-Shaabi','President'],party:'National Liberation Front'},['Aden'],'South Yemen independent','British troops leave Aden.')}],
+ // ----- Africa (French) -----
+ ['1956-03-02','FR',()=>{H_split('FR','MA',{n:'Morocco',col:'#a33b3b',f:'ma',gov:'mon',lead:['Mohammed V','King'],party:'Istiqlal'},['Casablanca','Rabat'],'Morocco regains independence','The French protectorate ends.')}],
+ ['1956-03-20','FR',()=>{H_split('FR','TN',{n:'Tunisia',col:'#c24a4a',f:'tn',gov:'dem',lead:['Habib Bourguiba','Prime Minister'],party:'Neo Destour'},['Tunis'],'Tunisia becomes independent','Bourguiba leads a free Tunisia.')}],
+ ['1962-07-05','FR',()=>{H_split('FR','DZ',{n:'Algeria',col:'#2f7a4f',f:'dz',gov:'auth',lead:['Ahmed Ben Bella','Prime Minister'],party:'FLN'},['Algiers','Oran','Constantine'],'ALGERIA IS INDEPENDENT','After eight years of war, France leaves Algeria.',.34)}],
+ // ----- Europe -----
+ ['1946-06-02','IT',()=>{if(alive('IT')&&'IT'!==S.me&&N('IT').gov!=='fas'){N('IT').gov='dem';news('Italy becomes a republic','Italians vote to abolish the monarchy.',{k:'IT'})}}],
+ ['1949-04-04','GB',()=>{if(!alive('GB'))return;H_fac(['GB','FR','BE','NL','LU','NO','DK','IT','PT'].filter(k=>alive(k)&&N(k).gov!=='com'),'NATO')}],
+ ['1952-02-18','GR',()=>{['GR','Y'].forEach(k=>{if(alive(k)&&alive('GB')&&N('GB').fac&&N(k).gov!=='com'&&k!==S.me&&!atWar(k,'GB'))formFac('GB',k)});news('Greece and Turkey join NATO','The alliance reaches the Black Sea.',{k:'GR'})}],
+ ['1949-05-23','DE',()=>{if(!H_on().deEnd||!alive('DE'))return;H_rename('DE','West Germany','frg','dem','CDU');N('DE').lead=['Konrad Adenauer','Chancellor'];N('DE').st='Federal Republic';news('The Federal Republic of Germany','The western zones form a new democratic state with Bonn as capital.',{k:'DE'})}],
+ ['1949-10-07','DE',()=>{if(!H_on().deEnd)return;H_split('DE','DD',{n:'East Germany',col:'#8a3a3a',f:'ddr',gov:'com',lead:['Walter Ulbricht','General Secretary'],party:'Socialist Unity Party',st:'Communist state'},['Berlin','Dresden','Leipzig'],'Germany is divided','The Soviet zone becomes the German Democratic Republic.',.34)}],
+ ['1955-05-09','DE',()=>{if(N('DE').n==='West Germany'&&alive('GB')&&N('GB').fac&&'DE'!==S.me){formFac('GB','DE');news('West Germany joins NATO','Bonn is rearmed within the Western alliance.',{k:'DE'})}}],
+ ['1955-05-14','V',()=>{if(N('V').gov!=='com')return;H_fac(['V',...['PL','CS','HU','RO','BG','DD','AL'].filter(k=>alive(k)&&N(k).gov==='com')],'Warsaw Pact')}],
+ ['1956-10-23','HU',()=>{if(N('HU').gov==='com'){N('HU').stab-=25;news('The Hungarian Revolution','Budapest rises against Soviet rule; Soviet tanks crush the revolt. (Hungary: stability −25)',{k:'HU',big:S.me==='HU'})}}],
+ ['1957-10-04','V',()=>{N('V').pp+=50;news('Sputnik!','The Soviet Union launches the first artificial satellite. (USSR: +50 political power)',{k:'V'})}],
+ ['1961-08-13','DD',()=>news('The Berlin Wall','East Germany seals the border through Berlin overnight.',{k:'DD'})],
+ ['1962-10-22','V',()=>{if(N('V').gov==='com')news('The Cuban Missile Crisis','For thirteen days the world stands on the brink of nuclear war, until Moscow withdraws its missiles.',{k:'V',big:S.me==='V'})}],
+ ['1968-08-20','CS',()=>{if(N('CS').gov==='com'){N('CS').stab-=15;news('Prague Spring crushed','Warsaw Pact armies invade Czechoslovakia to end Dubček’s reforms. (stability −15)',{k:'CS'})}}],
+ ['1974-04-25','PT',()=>H_dem('PT','António de Spínola','President')],
+ ['1974-07-24','GR',()=>H_dem('GR','Konstantinos Karamanlis','Prime Minister')],
+ ['1975-11-22','ES',()=>{if(alive('ES')&&'ES'!==S.me){H_rename('ES','Spain');N('ES').lead=['Juan Carlos I','King'];news('Franco dies; Juan Carlos is king','Spain begins its transition to democracy.',{k:'ES'})}}],
+ ['1977-06-15','ES',()=>H_dem('ES','Adolfo Suárez','Prime Minister')],
+ ['1982-05-30','ES',()=>{if(alive('ES')&&N('ES').gov==='dem'&&alive('GB')&&N('GB').fac&&'ES'!==S.me){formFac('GB','ES');news('Spain joins NATO','',{k:'ES'})}}],
+ ['1986-04-26','V',()=>{N('V').stab-=8;news('Chernobyl','Reactor No. 4 explodes in Soviet Ukraine. (USSR: stability −8)',{k:'V'})}],
+ ['1989-11-09','DD',()=>{if(alive('DD')){N('DD').stab-=30;news('THE BERLIN WALL FALLS','Crowds pour through the checkpoints; Germans dance on the Wall.',{k:'DD',big:true})}}],
+ ['1989-12-01','PL',()=>{['PL','CS','HU','RO','BG'].forEach(k=>{if(alive(k)&&N(k).gov==='com'&&k!==S.me){N(k).gov='dem';news(`Revolution of 1989: ${nm(k)}`,'The communist government falls.',{k})}})}],
+ ['1990-10-03','DD',()=>{if(!alive('DD')||!alive('DE')||'DD'===S.me)return;applyTerms('DD','DE','annex');H_rename('DE','Germany','frg');news('GERMANY REUNITED','At midnight the German Democratic Republic joins the Federal Republic.',{k:'DE',big:S.me==='DE'});paintCells()}],
+ ['1990-03-11','V',()=>{if(H_own('Kaunas')==='V'&&S.n.LT)H_split('V','LT',{n:'Lithuania',col:'#c79b3a',f:'lt',gov:'dem',lead:['Vytautas Landsbergis','Chairman'],party:'Sąjūdis'},['Kaunas','Klaipėda','Šiauliai'],'Lithuania declares independence','The first Soviet republic breaks away.')}],
+ ['1991-06-25','YU',()=>{H_split('YU','SI',{n:'Slovenia',col:'#3f6fb0',f:'si',gov:'dem',lead:['Milan Kučan','President'],party:'DEMOS'},['Ljubljana'],'Slovenia declares independence','A ten-day war follows.');H_split('YU','HR',{n:'Croatia',col:'#c84a4a',f:'hr',gov:'dem',lead:['Franjo Tuđman','President'],party:'HDZ'},['Zagreb','Split'],'Croatia declares independence','Yugoslavia begins to break apart.')}],
+ ['1991-08-20','V',()=>{if(H_own('Tallinn')==='V'&&S.n.EE)H_split('V','EE',{n:'Estonia',col:'#3a6fc0',f:'ee',gov:'dem',lead:['Arnold Rüütel','Chairman'],party:'Popular Front'},['Tallinn','Tartu'],'Estonia restores independence','The Singing Revolution succeeds.');if(H_own('Riga')==='V'&&S.n.LV)H_split('V','LV',{n:'Latvia',col:'#8a2a2a',f:'lv',gov:'dem',lead:['Anatolijs Gorbunovs','Chairman'],party:'Popular Front'},['Riga','Daugavpils','Liepāja'],'Latvia restores independence','Soviet power collapses in Riga.')}],
+ ['1979-12-27','AF',()=>{if(!alive('AF')||!alive('V')||'AF'===S.me)return;const z=N('AF');z.gov='com';z.party='People’s Democratic Party';if(!N('AF').fac)formFac('V','AF','Soviet bloc');const rk=rebels('AF','Mujahideen');S.n[rk].n=S.n[rk].n2='Afghan Mujahideen';['Herat','Kandahar'].forEach(n=>{const i=CI[n];if(i!=null&&S.c[i].o==='AF'){S.c[i].o=rk;S.u.push(mk('army',rk,6000,i))}});paintCells();news('SOVIET INTERVENTION IN AFGHANISTAN','Soviet troops enter Kabul to prop up the communist government against the mujahideen.',{k:'V',big:S.me==='V'})}],
+ ['1989-02-15','V',()=>{if(alive('AF')&&N('AF').fac===N('V').fac&&'AF'!==S.me){N('AF').fac=null;MEMO.clear();news('The Soviets leave Afghanistan','The last Soviet soldier crosses the Friendship Bridge.',{k:'V'})}}],
+ ['1991-07-01','V',()=>{const f=N('V').fac;if(!f)return;Object.keys(S.n).forEach(k=>{if(k!=='V'&&N(k).fac===f&&k!==S.me)N(k).fac=null});MEMO.clear();news('The Warsaw Pact is dissolved','Its members go their own way.',{k:'V'})}],
+ ['1991-12-26','V',()=>{if(!alive('V'))return;const reps=[['UA',{n:'Ukraine',col:'#3b6fd0',f:'ua',gov:'dem',lead:['Leonid Kravchuk','President'],party:'Independent'},['Kiev','Kharkov','Odessa','Sevastopol']],['BY',{n:'Belarus',col:'#b04848',f:'by',gov:'auth',lead:['Stanislav Shushkevich','Chairman'],party:'Independent'},['Minsk']],['GE',{n:'Georgia',col:'#c86060',f:'ge',gov:'dem',lead:['Zviad Gamsakhurdia','President'],party:'Round Table'},['Tiflis']],['AM',{n:'Armenia',col:'#d0882a',f:'am',gov:'dem',lead:['Levon Ter-Petrosyan','President'],party:'Pan-Armenian Movement'},['Yerevan']],['AZ',{n:'Azerbaijan',col:'#3a9ab0',f:'az',gov:'auth',lead:['Ayaz Mutallibov','President'],party:'Independent'},['Baku']],['KZ',{n:'Kazakhstan',col:'#3ab0c8',f:'kz',gov:'auth',lead:['Nursultan Nazarbayev','President'],party:'Independent'},['Alma-Ata','Karaganda','Semipalatinsk','Aktyubinsk']],['UZ',{n:'Uzbekistan',col:'#5aa05a',f:'uz',gov:'auth',lead:['Islam Karimov','President'],party:'Independent'},['Tashkent','Samarkand']],['TM',{n:'Turkmenistan',col:'#4a8a4a',f:'tm',gov:'auth',lead:['Saparmurat Niyazov','President'],party:'Independent'},['Ashkhabad']],['KG',{n:'Kyrgyzstan',col:'#c84040',f:'kg',gov:'auth',lead:['Askar Akayev','President'],party:'Independent'},['Frunze']],['MD',{n:'Moldova',col:'#c8a840',f:'md',gov:'dem',lead:['Mircea Snegur','President'],party:'Independent'},['Chișinău']]];
+   const go=()=>{reps.forEach(([k,d,c])=>H_split('V',k,d,c,`${d.n} becomes independent`,'A new state emerges from the Soviet Union.',.5,true));H_rename('V','Russia','ru','dem','Democratic Russia');N('V').lead=['Boris Yeltsin','President'];N('V').fac=null;MEMO.clear();news('THE SOVIET UNION IS NO MORE','Gorbachev resigns; the red flag is lowered over the Kremlin. Fifteen republics go their own way.',{k:'V',big:true})};
+   if(S.me==='V'){paper('The end of the Union?','The republics are leaving. Accept history, or try to hold the Union together?','V',[['Dissolve the Union (history)',go],['Hold the Union together',()=>{N('V').stab-=20}]]);return}go()}],
+ ['1991-12-31','*',()=>finalScore()]
+];
+
+LEADS.forEach(([d,k,n,t])=>HIST2.push([d,k,()=>H_lead(k,n,t)]));
+const HIST_BASE=HIST.length;HIST.push(...HIST2);
+
+function H_boost(k,cities,n){if(!alive(k)||k===S.me)return;const ok=cities.map(x=>CI[x]).filter(i=>i!=null&&(S.c[i].o===k||atWar(k,S.c[i].o)));if(!ok.length)return;ok.forEach(i=>{const u=mk('army',k,Math.round(n/ok.length),i);S.u.push(u);merge(u)});N(k).mp+=n*.3;MEMO.clear()}
+
+function H_restore(){const keep=new Set(['Königsberg','Breslau','Stettin','Toyohara','Lwów','Wilno','Brest-Litovsk','Chișinău','Cernăuți','Viipuri','Tallinn','Tartu','Riga','Daugavpils','Liepāja','Kaunas','Klaipėda','Šiauliai','Taipei','Taichung','Tainan','Kaohsiung','Hualien','Hsinking','Mukden','Harbin','Qiqihar','Mudanjiang','Jinzhou','Chengde','Hailar','Heihe']);const me=root(S.me);
+ Object.keys(NATD).forEach(k=>{const z=S.n[k],d0=NATD[k];if(!z||z.dead||k===S.me||!d0.overK||!alive(d0.overK)||z.overK===d0.overK||z.ind)return;if(root(k)===me||d0.overK===S.me)return;z.overK=d0.overK;z.over=d0.over;z.gov='colony'});
+ C.forEach(c=>{const o=S.c[c.i].o,o0=c.o0;if(o===o0||o==='X'||o0==='X'||keep.has(c.name)||!S.n[o0])return;if(o===S.me||root(o)===me||o0===S.me||(alive(o)&&N(o).rebel))return;if(S.n[o0].dead&&!H_revive(o0))return;if(!alive(o0))return;H_give([c.name],o0,x=>x===o)});MEMO.clear();paintCells()}
+HIST.push(
+ ['1945-09-02','*',()=>{if(!H_on().jEnd&&!H_on().deEnd)return;Object.keys(S.n).forEach(k=>{if(alive(k)&&k!==S.me&&!N(k).rebel&&!grp(k).includes(S.me))H_peaceAll(k,[...new Set(wars(k).map(root))].filter(r=>!grp(r).includes(S.me)&&!(k==='C'&&r==='Q')&&!(k==='Q'&&r==='C')))});H_restore();news('The world after the war','Occupied lands are returned and the old empires reclaim their colonies, for now.',{k:'GB'})}],
+ ['1946-06-20','Q',()=>{if(!alive('C')||!H_on().jEnd||'C'===S.me)return;if(!N('Q').ind){N('Q').ind=true;N('Q').overK=null;N('Q').over=null}H_give(['Harbin','Qiqihar','Mudanjiang','Heihe','Hailar','Kalgan','Yinchuan','Taiyuan','Qingyang','Suide'],'Q',o=>o==='C');H_boost('Q',['Harbin','Qiqihar','Kalgan','Taiyuan','Qingyang'],Math.max(250000,troops('C')*1.3))}],
+ ['1948-05-20','IL',()=>H_boost('IL',['Jaffa','Haifa','Jerusalem'],Math.max(60000,(troops('EG')+troops('JO'))*.7))],
+ ['1950-06-27','K',()=>{if(atWar('KP','K')){if(H_own('Busan')==='K'&&'K'!==S.me)N('K').capI=CI['Busan'];H_boost('K',['Busan','Daegu','Gwangju'],Math.max(80000,troops('KP')*.9))}}],
+ ['1950-09-15','K',()=>{if(atWar('KP','K')){H_boost('K',['Busan','Daegu','Seoul','Gwangju'],Math.max(150000,troops('KP')*1.4));news('Landing at Inchon','UN forces under MacArthur land behind North Korean lines.',{k:'K'})}}],
+ ['1950-11-25','KP',()=>{if(atWar('KP','K')&&alive('Q')&&N('Q').n.includes('People'))H_boost('KP',['Pyongyang','Sinuiju','Hamhung'],Math.max(150000,troops('K')*.9))}],
+ ['1964-08-03','F',()=>{if(atWar('F','SV'))H_boost('F',['Hanoi','Vinh','Haiphong'],Math.max(80000,troops('SV')*1.1))}],
+ ['1965-03-08','SV',()=>{if(atWar('F','SV')){H_boost('SV',['Saigon','Tourane','Hue'],Math.max(60000,troops('F')*.6));news('US Marines land at Da Nang','American combat troops arrive in South Vietnam.',{k:'SV'})}}],
+ ['1975-03-10','F',()=>{if(atWar('F','SV'))H_boost('F',['Vinh','Hanoi','Haiphong'],Math.max(150000,troops('SV')*2))}],
+ ['1973-03-29','SV',()=>{if(alive('SV')){news('The last American troops leave Vietnam','South Vietnam fights on alone.',{k:'SV'})}}]
+);
+HIST.push(
+ ['1939-08-25','DE',()=>{if(N('DE').gov==='fas'&&alive('PL'))H_boost('DE',['Breslau','Stettin','Königsberg','Berlin'],Math.max(150000,troops('PL')*2.8))}],
+ ['1940-05-01','DE',()=>{if(N('DE').gov==='fas'&&atWar('DE','FR'))H_boost('DE',['Cologne','Frankfurt','Stuttgart','Essen'],Math.max(200000,troops('FR')*1.8))}],
+ ['1941-06-15','DE',()=>{if(N('DE').gov==='fas'&&alive('V')&&!atWar('DE','V'))H_boost('DE',C.filter(c=>S.c[c.i].o==='DE'&&C.some(v=>S.c[v.i].o==='V'&&Math.hypot(v.x-c.x,v.y-c.y)<260)).map(c=>c.name).slice(0,5),Math.max(300000,troops('V')*1.4))}],
+ ['1942-11-19','V',()=>{if(atWar('V','DE'))H_boost('V',['Stalingrad','Moscow','Kuibyshev','Voronezh','Gorky'],Math.max(300000,troops('DE')*1.3))}],
+ ['1943-07-05','V',()=>{if(atWar('V','DE'))H_boost('V',['Kharkov','Kiev','Smolensk','Rostov','Moscow'],Math.max(250000,troops('DE')*1.1))}],
+ ['1940-06-01','GB',()=>{if(atWar('GB','DE'))H_boost('GB',['London','Southampton','Plymouth','Birmingham','Manchester'],Math.max(250000,troops('DE')*.8))}],
+ ['1940-08-01','GB',()=>{if(atWar('GB','DE'))H_boost('GB',['London','Southampton','Plymouth','Birmingham'],Math.max(200000,troops('DE')*.35))}],
+ ['1944-06-06','GB',()=>{if(atWar('GB','DE')&&['Paris','Rouen','Brest','Nantes'].some(n=>H_own(n)==='DE')){H_boost('GB',['Rouen','Brest','Nantes','Lille'],Math.max(250000,troops('DE')*.6));news('D-DAY','Allied armies land on the beaches of Normandy.',{k:'GB',big:S.me==='DE'||S.me==='GB'||S.me==='FR'})}}],
+ ['1944-06-22','V',()=>{if(atWar('V','DE'))H_boost('V',['Minsk','Smolensk','Kiev','Leningrad'],Math.max(300000,troops('DE')*1.2))}],
+ ['1936-01-02','Q',()=>H_boost('Q',['Qingyang','Suide'],Math.max(30000,troops('C')*.25))],
+ ['1937-08-01','J',()=>{if(atWar('J','C'))H_boost('J',['Dairen','Mukden','Peiping','Tientsin','Shanghai'],Math.max(100000,troops('C')*.5))}],
+ ['1937-07-10','C',()=>{if(atWar('J','C')&&'C'!==S.me&&H_own('Chungking')==='C'){N('C').capI=CI['Chungking'];news('China moves its capital to Chungking','The government retreats up the Yangtze to fight on.',{k:'C'})}if(atWar('J','C'))H_boost('C',['Hankow','Chungking','Changsha','Sian'],Math.max(120000,troops('J')*.6))}],
+ ['1939-09-03','GB',()=>{if(atWar('GB','DE')){H_boost('GB',['London','Birmingham','Manchester','Southampton'],Math.max(200000,troops('DE')*.5));H_boost('FR',['Paris','Strasbourg','Lille','Lyon','Marseille'],Math.max(200000,troops('IT')*1.2))}}],
+ ['1942-06-28','DE',()=>{if(atWar('DE','V')&&N('DE').gov==='fas')H_boost('DE',C.filter(c=>S.c[c.i].o==='DE'&&C.some(v=>S.c[v.i].o==='V'&&Math.hypot(v.x-c.x,v.y-c.y)<260)).map(c=>c.name).slice(0,5),troops('V')*.5)}],
+ ['1947-06-01','Q',()=>{if(atWar('Q','C')&&'C'!==S.me)H_boost('Q',['Harbin','Taiyuan','Kalgan','Qingyang'],Math.max(200000,troops('C')*.8))}],
+ ['1941-12-01','J',()=>{if(atWar('J','C')&&N('J').gov==='auth')H_boost('J',['Haikou','Canton','Saigon','Hanoi','Taipei'],120000)}],
+ ['1944-10-20','A',()=>{if(atWar('A','J')||atWar('GB','J'))H_boost('A',['Port Moresby','Darwin','Lae','Rabaul'],Math.max(150000,troops('J')*.5))}],
+ ['1945-08-09','V',()=>{if(alive('J')&&N('J').gov!=='dem'&&alive('V')&&!atWar('V','J')&&H_vs('J',['C','GB','A','NL'])){H_war('V','J','The Soviet Union declares war on Japan','The Red Army storms into Manchuria.');H_boost('V',['Chita','Khabarovsk','Vladivostok','Blagoveshchensk'],300000)}}]
+);
 function breakaway(k,key,def,names){const z=N(k);S.n[key]={...def,k:key,n2:def.n,ind:true,dead:false,money:200,mp:15000,pp:20,stab:60,starve:false,law:1,tech:{...z.tech},cd:{},fac:null,inf:0,aggro:S.day+20,indDay:0,civil:false,elecNext:null,startCities:names.length,capI:CI[names[0]]};S.op[key]=0;
  names.forEach(n=>{const i=CI[n];if(i==null||S.c[i].o!==k)return;S.c[i].o=key;S.u.forEach(u=>{if(u.at===i&&u.o===k){if(Math.random()<.7)u.o=key;else u.at=capI(k)}});S.u.push(mk('army',key,4000,i))});
  MEMO.clear();S.wars.add(wk(k,key));paintCells()}
@@ -632,7 +964,7 @@ function election(k){const z=N(k);if(!z.parties)return;const shares=z.parties.ma
 // ---------- tick ----------
 function tick(){
  if(!S||S.over)return;MEMO.clear();S.day++;S.date=new Date(D0.getTime()+S.day*864e5);lastTick=performance.now();
- HIST.forEach((h,i)=>{if(!S.hist.has(i)&&dayOf(h[0])<=S.day){S.hist.add(i);if(alive(h[1]))h[2]()}});
+ HIST.forEach((h,i)=>{if(!S.hist.has(i)&&dayOf(h[0])<=S.day){S.hist.add(i);if(h[1]==='*'||alive(h[1]))h[2]()}});
  for(const k of Object.keys(S.n)){const z=N(k);if(z.dead)continue;
   z.money+=income(k)-upkeep(k);z.mp+=mpInc(k);z.pp+=.3+(z.stab>60?.1:0);
   if(z.money<0){z.money=0;if(!z.starve){z.starve=true;if(k===S.me){news(`FAMINE GRIPS ${nm(k).toUpperCase()}`,'The treasury is empty. Food cannot be bought, soldiers go unpaid and unrest spreads. Cut the army or make peace.',{k,big:true});sfx('bad')}}
@@ -702,20 +1034,21 @@ function aiStab(k,player){const z=N(k);
  if(z.pp>=30&&z.stab<(player?55:45)&&!(z.propTill>S.day)){z.pp-=30;z.propTill=S.day+120;if(player)log('Advisers launched a propaganda campaign.','g')}
  if(z.law===2&&(z.stab<35||z.starve)&&z.pp>=50&&!cd(k,'law')){z.pp-=50;z.law=1;setCd(k,'law',180);if(player)log('Advisers relaxed conscription to calm the country.','g')}
  if((z.starve||(z.money<40&&income(k)<upkeep(k)))&&troops(k)>6000){const a=units(k,'army').filter(u=>u.at!=null&&!S.c[u.at].sg).sort((x,y)=>y.n-x.n)[0];if(a){const cut=a.n*.15;a.n-=cut;z.mp+=cut*.8;MEMO.clear();if(player)log(`Advisers demobilised ${fmtN(cut)} soldiers to save money.`,'g')}}}
+function capLeave(a,k){if(a.at!==capI(k))return true;const res=Math.max(2000,troops(k)*.18)-(garrison(a.at)-a.n);if(res<=0)return true;if(a.n<=res+1000)return false;split(a,Math.min(.9,res/a.n));return true}
 function aiArmies(k,defendOnly){const z=N(k),foes=wars(k),mine=owned(k),G=new Set(grp(k));G.add(k);
  const friendSieged=C.filter(c=>G.has(S.c[c.i].o)&&S.c[c.i].sg).map(c=>c.i);
  const hot=new Map();S.u.forEach(u=>{if(u.k!=='army'||u.o===k||!G.has(u.o))return;const t=u.at!=null?u.at:(u.path.length?u.path[u.path.length-1]:u.to);if(t!=null&&atWar(k,S.c[t].o))hot.set(t,(hot.get(t)||0)+u.n*atkM(u.o))});
  for(const a of units(k,'army')){if(a.at==null||!friendly(k,S.c[a.at].o)||!S.u.includes(a))continue;if(k===S.me&&a.id===S.selU)continue;const{dist}=dijk(k,a.at,'army');
   const help=friendSieged.filter(i=>i!==a.at&&dist[i]<(S.c[i].o===k?320:420)).sort((x,y)=>dist[x]-dist[y])[0];
-  if(help!=null&&!friendSieged.includes(a.at)){const atCap=a.at===capI(k);if(atCap&&a.n>2500)split(a,.35);order(a,help);if(k===S.me)log(`Your army marches to defend ${C[help].name}.`,'g');continue}
+  if(help!=null&&!friendSieged.includes(a.at)){if(!capLeave(a,k))continue;order(a,help);if(k===S.me)log(`Your army marches to defend ${C[help].name}.`,'g');continue}
   if(defendOnly||!foes.length)continue;let best=null,bs=Infinity;
   C.forEach(c=>{const o=S.c[c.i].o;if(!atWar(k,o)||dist[c.i]===Infinity)return;const def=(garrison(c.i)+S.c[c.i].hp*.6)*(alive(o)?defM(o):1),help=hot.get(c.i)||0;
    if(a.n*atkM(k)+help>def*1.2&&a.n*atkM(k)>def*.25){const sc=dist[c.i]+def*.004-(c.cap&&c.o0===o?150:0)-(help?260:0);if(sc<bs){bs=sc;best=c.i}}});
-  const atCap=a.at===capI(k);if(best!=null){if((isFront(a.at,k)||atCap)&&a.n>2500)split(a,atCap?.35:.25);order(a,best);if(hot.has(best)&&grp(k).includes(S.me)&&Math.random()<.3)toast(`${nm(k)} sends troops to help at ${C[best].name}`,'good');continue}
-  if(!isFront(a.at,k)){let f=null,fd=Infinity;mine.forEach(c=>{if(isFront(c.i,k)&&dist[c.i]<fd){fd=dist[c.i];f=c.i}});if(f!=null){if(atCap&&a.n>2500)split(a,.35);order(a,f)}}}}
+  const atCap=a.at===capI(k);if(best!=null){if(atCap){if(!capLeave(a,k))continue}else if(isFront(a.at,k)&&a.n>2500)split(a,.25);order(a,best);if(hot.has(best)&&grp(k).includes(S.me)&&Math.random()<.3)toast(`${nm(k)} sends troops to help at ${C[best].name}`,'good');continue}
+  if(!isFront(a.at,k)){let f=null,fd=Infinity;mine.forEach(c=>{if(isFront(c.i,k)&&dist[c.i]<fd){fd=dist[c.i];f=c.i}});if(f!=null){if(atCap&&!capLeave(a,k))continue;order(a,f)}}}}
 function ai(k){const z=N(k),cap=capOf(k);if(!cap)return;const foes=wars(k),mine=owned(k);
  if(!z.ind&&!z.rebel&&S.day>=z.indDay){const ovr=z.overK&&alive(z.overK)?z.overK:null;if(z.unrestTill>S.day){if(z.pp>=60&&(!ovr||troops(k)>troops(ovr)*.4)&&Math.random()<.05){z.pp-=60;independence(k)}}else if(z.pp>=40&&!cd(k,'req'))requestInd(k)}
- if(z.ind&&!z.rebel&&!foes.length&&z.pp>=40&&S.day>=z.aggro&&Math.random()<(AGGR[k]??(z.gov==='dem'?.08:.22))*.35&&(z.inf||0)<35&&!S.just.some(j=>j.a===k)&&z.stab>40&&!z.starve){
+ if(z.ind&&!z.rebel&&!foes.length&&z.pp>=40&&S.day>=z.aggro&&Math.random()<(AGGR[k]??(z.gov==='dem'?.08:.22))*.35*histAggr(k)&&(z.inf||0)<35&&!S.just.some(j=>j.a===k)&&z.stab>40&&!z.starve){
   const t=Object.keys(S.n).filter(o=>o!==k&&alive(o)&&N(o).ind&&!allied(k,o)&&mine.some(c=>[...c.adj.keys()].some(j=>S.c[j].o===o))&&troops(o)<troops(k)*.8&&!warBlock(k,o)).sort((x,y)=>troops(x)-troops(y))[0];
   if(t){S.just.push({a:k,b:t,d:30});z.pp-=40;log(`${nm(k)} is justifying a war goal against ${nm(t)}.`,t===S.me?'r':'');if(t===S.me){toast(`${nm(k)} is justifying war against you!`,'bad');chatIn(k,`${nm(k)} has begun justifying a war goal against you. Our patience has ended.`)}}}
  aiStab(k);aiEcon(k);aiArmies(k);
@@ -725,13 +1058,13 @@ function ai(k){const z=N(k),cap=capOf(k);if(!cap)return;const foes=wars(k),mine=
 }
 function aiDiplo(){const ks=Object.keys(S.n).filter(k=>alive(k)&&k!==S.me&&N(k).ind&&!N(k).rebel);
  ks.forEach(k=>{const foes=wars(k);if(!foes.length)return;
-  ks.forEach(o=>{if(o===k||allied(k,o)||atWar(k,o))return;if(foes.some(f=>atWar(o,f))&&Math.random()<.15)formFac(k,o)});
-  foes.forEach(f=>{if(f===S.me||!alive(f))return;const lost=N(k).startCities?1-owned(k).length/N(k).startCities:0;if(lost>.3&&troops(k)<troops(f)*.6&&Math.random()<.3&&!grp(k).includes(S.me)&&!grp(f).includes(S.me))makePeace(k,f)})});
+  ks.forEach(o=>{if(o===k||allied(k,o)||atWar(k,o))return;if(foes.some(f=>atWar(o,f))&&Math.random()<(S.day<dayOf('1945-09-02')?.15:.03))formFac(k,o)});
+  foes.forEach(f=>{if(f===S.me||!alive(f))return;const lost=N(k).startCities?1-owned(k).length/N(k).startCities:0;if(lost>.3&&troops(k)<troops(f)*.6&&Math.random()<.3&&!grp(k).includes(S.me)&&!grp(f).includes(S.me)&&!wwLock(k,f))makePeace(k,f)})});
  ks.forEach(k=>{if(!N(S.me).ind)return;const op=S.op[k];
   if(op>45&&!allied(k,S.me)&&!atWar(k,S.me)&&wars(S.me).some(f=>atWar(k,f))&&!(N(S.me).cd['offer'+k]>S.day)){setCd(S.me,'offer'+k,120);chatIn(k,'We share a common enemy. We propose a formal alliance.',[['Accept alliance','ally'],['Decline','no']])}
   if(atWar(k,S.me)){const lost=N(k).startCities?1-owned(k).length/N(k).startCities:0;if((lost>.25||troops(k)<troops(S.me)*.5)&&Math.random()<.25&&!(N(S.me).cd['po'+k]>S.day)){setCd(S.me,'po'+k,90);chatIn(k,'The war has cost us dearly. We propose an immediate white peace.',[['Accept peace','peace'],['Refuse','no']])}}})}
 
-function coalitions(){Object.keys(S.n).forEach(a=>{const z=N(a);if(!alive(a)||z.rebel||(z.inf||0)<75||z.coalTill>S.day||S.day<180)return;
+function coalitions(){Object.keys(S.n).forEach(a=>{const z=N(a);if(!alive(a)||root(a)!==root(S.me)||z.rebel||(z.inf||0)<75||z.coalTill>S.day||S.day<180)return;
  const mine=C.filter(c=>S.c[c.i].o===a||(S.c[c.i].o!=='X'&&root(S.c[c.i].o)===a));
  const cand=Object.keys(S.n).filter(o=>o!==a&&alive(o)&&N(o).ind&&!N(o).rebel&&!allied(o,a)&&root(o)===o&&owned(o).some(c=>mine.some(m=>Math.hypot(m.x-c.x,m.y-c.y)<500))).map(o=>({o,d:Math.min(...owned(o).map(c=>Math.min(...mine.map(m=>Math.hypot(m.x-c.x,m.y-c.y)))))})).sort((x,y)=>x.d-y.d).slice(0,(NATD[a]||{}).diff==='Easy'?6:Math.max(0,4-new Set(wars(a).map(root)).size)).map(x=>x.o);
  if(cand.length<2||cand.reduce((s,o)=>s+strength(o),0)<strength(a)*.5)return;z.coalTill=S.day+730;const f='coal'+(uid++);S.facs[f]={name:'Coalition against '+nm(a)};
@@ -960,6 +1293,7 @@ $('#pnl').addEventListener('click',e=>{const b=e.target.closest('button');if(!b|
  if(d.chat){S.chatWith=d.chat;tab='dip'}if(d.back)S.chatWith=null;
  if(d.q)talk(S.chatWith,{greet:'Greetings from '+nm(me)+'.',improve:'We wish to improve relations between our nations.',ally:'We propose a formal alliance.',trade:'We propose a trade agreement.',peace:'We offer peace.',demand:'We demand that you cede a border city to us.',threat:'Submit to our demands, or face our armies.'}[d.q],d.q);
  if(d.act){const k=S.chatWith,m=(S.chat[k]||[]).find(x=>x.acts&&[...x.acts].some(a=>a[1]===d.act));if(m)m.acts=null;
+  if(d.act.startsWith('fac:')){const[,o,fn]=d.act.split(':');if(alive(o)&&!atWar(o,me)){formFac(o,me,fn);news(`${nm(me)} joins the ${fn}`,'',{k:me})}}
   if(d.act.startsWith('coal:')){const[,f,a]=d.act.split(':');if(alive(a)){N(root(me)).fac=f;chatOut(k,'We join the coalition.');grp(me).forEach(g=>{if(!atWar(g,a))S.wars.add(wk(g,a))});news(`${nm(me)} joins the coalition against ${nm(a)}`,'',{k:me})}}
   if(d.act==='ally'){formFac(me,k);chatOut(k,'We accept your alliance.');news(`${nm(me)} and ${nm(k)} sign an alliance`,'The two governments pledge mutual defence.',{k:me})}
   if(d.act==='peace'){chatOut(k,'We accept peace.');makePeace(me,k)}if(d.act==='no')chatOut(k,'We decline.')}
@@ -1017,7 +1351,7 @@ function fixSubs(){Object.keys(S.n).forEach(k=>{const seen=new Set([k]);let x=N(
 function loadGame(slot){const r=lsGet(SK(slot));if(!r){toast('That save is empty','bad');return}
  let d;try{d=JSON.parse(r)}catch(e){toast('That save is damaged','bad');return}
  setPlay(false);S=d.S;uid=d.uid||1;S.wars=new Set(S.wars);S.hist=new Set(S.hist);S.unread=new Set(S.unread||[]);S.date=new Date(D0.getTime()+S.day*864e5);S.selU=null;S.chatWith=null;
- Object.values(S.n).forEach(z=>{z.capitulating=false});fixSubs();CL=null;toasts=[];
+ Object.values(S.n).forEach(z=>{z.capitulating=false});fixSubs();if(!S.histV2){HIST.forEach((h,i)=>{if(i>=HIST_BASE&&dayOf(h[0])<S.day-30)S.hist.add(i)});S.histV2=1}CL=null;toasts=[];
  $('#ov').style.display='none';$('#md').style.display='none';$('#mn').style.display='none';tab='city';paintCells(true);
  const c=capOf(S.me)||C[S.selC||0];fit();center(c.x,c.y,Math.max(fitZ*4,1.4));renderAll();toast(`Loaded: ${nm(S.me)}, ${fmtD(S.date)}. Press ▶ to continue.`,'good')}
 function slotRows(mode){return SLOTS.filter(sl=>mode==='load'||sl!=='auto').map(sl=>{const m=saveInfo(sl);
@@ -1042,7 +1376,7 @@ function start(){const ks=Object.keys(NATD);$('#card').innerHTML=`<h2>Iron Dawn 
  <ul class="how"><li>Pinch or scroll to zoom, drag to pan. Tap a unit counter (soldier, ship or plane), then tap a city to send it.</li><li>Armies besiege cities. Fleets fight navies, blockade ports and guard troop ships. Planes support battles near their base.</li><li>Colonies and puppets must ask their overlord for independence (40 PP). A refusal brings riots and rebels; you can then break free by force (60 PP), which means war with Japan or a loyalist uprising.</li><li>When a nation surrenders, the winner chooses: annex it, make it a puppet that flies the winner's colours, or take chosen cities. Too much conquest raises world tension and a coalition forms against you.</li><li>Tap your flag at the top to rename your country, design a new flag, or change ideology.</li><li>Justify a war goal (40 PP, 30 days) to declare war. Chat with any government in Diplomacy: alliances, peace, trade, threats.</li><li>Elections use the real parties of the time. Watch stability: empty treasury means famine, rebels and civil war.</li></ul>
  <p style="font-size:13px">Alternate history. Leaders and parties are real figures and organisations of the era; portraits are generic illustrations, not likenesses.</p>`;$('#ov').style.display='grid'}
 function end(win){S.over=true;setPlay(false);adBreak();$('#card').innerHTML=`<h2>${win?'Victory':'Defeat'}</h2><p>${win?`On ${fmtD(S.date)} ${nm(S.me)} and its allies rule the world from Europe to the Pacific.`:`${nm(S.me)} capitulated on ${fmtD(S.date)}.`}</p><div class="g2"><button class="pri" data-again="1">New game</button><button data-loadmenu="1">Load a save</button></div>`;$('#ov').style.display='grid'}
-$('#card').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;audioInit();if(b.dataset.n)newGame(b.dataset.n);if(b.dataset.cont)loadGame(b.dataset.cont);if(b.dataset.loadmenu)openMenu('load');if(b.dataset.again){S=null;$('#dc').innerHTML='';$('#du').innerHTML='';paintCells();start()}if(b.dataset.retry)location.reload()});
+$('#card').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;audioInit();if(b.dataset.n)newGame(b.dataset.n);if(b.dataset.cont)loadGame(b.dataset.cont);if(b.dataset.loadmenu)openMenu('load');if(b.dataset.again){S=null;$('#dc').innerHTML='';$('#du').innerHTML='';paintCells();start()}if(b.dataset.retry)location.reload();if(b.dataset.keep&&S){S.over=false;$('#ov').style.display='none';setPlay(true)}});
 document.addEventListener('keydown',e=>{if(e.code==='Space'&&S&&e.target===document.body){e.preventDefault();setPlay(!timer)}});
 // load real coastlines (Apache ECharts world map data)
 function fail(){$('#card').innerHTML='<h2>Iron Dawn 1936</h2><p>The world map data could not be downloaded. Check your internet connection.</p><button class="pri" data-retry="1">Try again</button>'}
