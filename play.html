@@ -381,7 +381,7 @@ function buildMap(geo){
  // cells per region
  REG.forEach(R=>{const cs=C.filter(c=>c.reg===REG.indexOf(R));R.cells=[];if(!cs.length)return;
   let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;R.rings.forEach(q=>q.R.forEach(([x,y])=>{x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y)}));
-  cs.forEach(a=>{let g=[[x0-9,y0-9],[x1+9,y0-9],[x1+9,y1+9],[x0-9,y1+9]];cs.forEach(b=>{if(b!==a)g=clip(g,bis(a,b))});if(g.length>2)R.cells.push({c:a.i,d:ringD(g)})})});
+  cs.forEach(a=>{let g=[[x0-9,y0-9],[x1+9,y0-9],[x1+9,y1+9],[x0-9,y1+9]];cs.forEach(b=>{if(b!==a)g=clip(g,bis(a,b))});if(g.length>2)R.cells.push({c:a.i,d:ringD(g),bb:[Math.min(...g.map(q=>q[0])),Math.min(...g.map(q=>q[1])),Math.max(...g.map(q=>q[0])),Math.max(...g.map(q=>q[1]))]})})});
  // land adjacency (global Voronoi, shared edge must cross land)
  C.forEach(a=>{let g=[[-50,-50],[MW+50,-50],[MW+50,MH+50],[-50,MH+50]];const near=C.filter(b=>b!==a&&Math.abs(b.x-a.x)<420&&Math.abs(b.y-a.y)<420);
   near.forEach(b=>{g=clip(g,bis(a,b))});
@@ -405,14 +405,14 @@ const col=k=>k==='X'?'#5f5c55':N(k).ccol||(N(k).ind&&N(k).col2)||N(k).col;
 const nm=k=>k==='X'?'Foreign territory':N(k).cname||(N(k).ind&&N(k).n2)||N(k).n;
 const fg=k=>k==='X'?flag('reb'):flag(N(k).cflag||(N(k).ind?N(k).f2||N(k).f:N(k).f));
 const hx=h=>{const n=parseInt(h.slice(1),16);return[n>>16,n>>8&255,n&255]},mix=(a,b,t)=>{const A=hx(a),B=hx(b);return'#'+A.map((v,i)=>Math.round(v+(B[i]-v)*t).toString(16).padStart(2,'0')).join('')};
-const isSub=k=>{const z=N(k);return z&&!z.ind&&z.overK&&alive(z.overK)};
-const mapCol=k=>{if(k==='X')return'#5f5c55';const z=N(k);if(isSub(k))return mix(mapCol(z.overK),'#ffffff',.12+(hash(k)%3)*.05);if(!z.ind&&EMP[z.over])return mix(EMP[z.over],z.col,.3);return col(k)};
+const isSub=k=>{const z=N(k);return z&&!z.ind&&z.overK&&z.overK!==k&&alive(z.overK)};
+const mapCol=(k,d=0)=>{if(k==='X')return'#5f5c55';const z=N(k);if(isSub(k)&&d<4)return mix(mapCol(z.overK,d+1),'#ffffff',.12+(hash(k)%3)*.05);if(!z.ind&&EMP[z.over])return mix(EMP[z.over],z.col,.3);return col(k)};
 const labelKey=k=>isSub(k)?root(k):k;
 const fmtN=n=>n>=1000?(n/1000).toFixed(n<10000?1:0)+'k':Math.round(n)+'';
-const fmtD=d=>d.toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'});
-const wk=(a,b)=>[a,b].sort().join('|');
+const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sept','Oct','Nov','Dec'],fmtD=d=>d.getDate()+' '+MON[d.getMonth()]+' '+d.getFullYear();
+const wk=(a,b)=>a<b?a+'|'+b:b+'|'+a;
 const atWar=(a,b)=>a!==b&&S.wars.has(wk(a,b));
-const root=k=>{const z=N(k);return z&&!z.ind&&z.overK&&alive(z.overK)?z.overK:k};
+const root=k=>{const z=N(k);return z&&!z.ind&&z.overK&&z.overK!==k&&alive(z.overK)?z.overK:k};
 const MEMO=new Map(),mm=(key,f)=>{let v=MEMO.get(key);if(v===undefined){v=f();MEMO.set(key,v)}return v};
 const grp=k=>mm('g'+k,()=>{const r=root(k),f=N(r).fac;return Object.keys(S.n).filter(x=>alive(x)&&(root(x)===r||(f&&N(root(x)).fac===f)))});
 const allied=(a,b)=>a!==b&&alive(a)&&alive(b)&&grp(a).includes(b);
@@ -537,10 +537,10 @@ function capitulate(l,k){const z=N(l);if(z.capitulating)return;if(N(k)&&N(k).reb
  applyTerms(l,k,mode,mode==='partial'?lands(l,k).filter(c=>S.c[c.i].o!==l).map(c=>c.i):null,true)}
 function applyTerms(l,k,mode,taken,restPuppet){MEMO.clear();const z=N(l);z.capitulating=false;const L=lands(l,k);
  if(mode==='annex'){z.dead=true;owned(l).forEach(c=>S.c[c.i].o=k);S.u=S.u.filter(u=>u.o!==l);N(k).inf+=12;
-  Object.keys(S.n).forEach(x=>{const y=N(x);if(y.overK===l&&!y.ind){y.overK=k;y.over=nm(k)}});}
+  Object.keys(S.n).forEach(x=>{const y=N(x);if(y.overK===l&&!y.ind){if(x===k){y.ind=true;y.overK=null;y.over=null}else{y.overK=k;y.over=nm(k)}}});}
  else{const T=new Set(taken||[]);L.forEach(c=>{S.c[c.i].o=T.has(c.i)?k:l});N(k).inf+=mode==='puppet'?6:T.size*1.2;
   if(!owned(l).length){applyTerms(l,k,'annex');return}
-  if(mode==='puppet'||restPuppet){z.ind=false;z.overK=k;z.over=nm(k);z.st='Puppet of '+nm(k);z.fac=null;z.lead2=z.lead2||[...z.lead];z.party2=z.party2||z.party;z.gov2=z.gov2||z.gov;z.indDay=S.day+500+Math.random()*700|0;
+  if(mode==='puppet'||restPuppet){if(N(k).overK===l){N(k).ind=true;N(k).overK=null;N(k).over=null}z.ind=false;z.overK=k;z.over=nm(k);z.st='Puppet of '+nm(k);z.fac=null;z.lead2=z.lead2||[...z.lead];z.party2=z.party2||z.party;z.gov2=z.gov2||z.gov;z.indDay=S.day+500+Math.random()*700|0;
    [...S.wars].forEach(w=>{const[x,y]=w.split('|');if(x===l||y===l){const o=x===l?y:x;if(!grp(k).some(g=>atWar(g,o)))S.wars.delete(w)}});grp(k).forEach(g=>wars(g).forEach(o=>S.wars.add(wk(l,o))))}
   S.u.forEach(u=>{if(u.o===l&&u.k==='army')u.n*=.5});capI(l)}
  sendHome();const msg=mode==='annex'?`${nm(k)} annexes all of ${nm(l)}.`:mode==='puppet'?`${nm(l)} becomes a puppet state of ${nm(k)}, flying its colours.`:`${nm(k)} takes ${(taken||[]).length} cities; the rest of ${nm(l)} ${restPuppet?'becomes its puppet':'stays independent'}.`;
@@ -675,9 +675,9 @@ function tick(){
   if(!S.u.some(a=>a.k==='army'&&a.at===i&&friendly(a.o,o))&&c.hp<=0){const w=S.u.filter(a=>a.k==='army'&&a.at===i&&atWar(a.o,o)).sort((x,y)=>y.n-x.n)[0];if(w)capture(i,w.o)}});
  S.c.forEach((c,i)=>{if(!c.sg&&c.o!=='X')c.hp=Math.min(hpMax(i),c.hp+hpMax(i)*.02)});
  if(S.day%3===0)for(const i in FXA){const f=FXA[i],ii=+i;for(let q=FXQ.length-1;q>=0;q--)if(FXQ[q].i===ii)FXQ.splice(q,1);if(f.m>=50)FXQ.push({i:ii,v:f.m,me:1,t:performance.now()});if(f.e>=50)FXQ.push({i:ii,v:f.e,me:0,t:performance.now()});delete FXA[i]}if(FXQ.length>60)FXQ.splice(0,FXQ.length-60);
- const ks=Object.keys(S.n);ks.forEach((k,j)=>{if(k!==S.me&&alive(k)&&(S.day+j)%4===0)ai(k)});
+ const ks=Object.keys(S.n);ks.forEach((k,j)=>{if(k!==S.me&&alive(k)&&(S.day+j)%(atWar(k,S.me)||allied(k,S.me)?3:6)===0)ai(k)});
  if(alive(S.me)){const A=S.auto;if(A.econ&&S.day%4===1)aiEcon(S.me,true);if(A.stab&&S.day%6===2)aiStab(S.me,true);if(A.def&&S.day%3===0)aiArmies(S.me,true)}
- if(S.day%30===0){aiDiplo();coalitions();saveGame('auto',true)}
+ if(S.day%30===0){fixSubs();aiDiplo();coalitions();saveGame('auto',true)}
  Object.keys(S.op).forEach(k=>S.op[k]*=.9995);
  dirty=true;if(S.day%2===0)citiesDirty=true;if(performance.now()-lastUI>900){lastUI=performance.now();renderUI()}
 }
@@ -788,9 +788,12 @@ function renderCache(){const D=Math.min(DPR,1.25),z=V.z,vw=cw/z,vh=ch/z,x0=V.x-v
 function cellFill(i,cc){const o=S?S.c[i].o:C[i].o0;let f=cc[o];if(!f){f=o==='X'?'#5f5c55':S?mix(mapCol(o),'#183445',.12):mix(NATD[o]?NATD[o].col:'#777','#183445',.12);cc[o]=f}return S&&S.selC===i?mix(f,'#ffffff',.3):f}
 function patchCache(){if(!TC||!REG.length)return false;const{x0,y0,x1,y1,z,D}=TC,cc={},ch=[];
  for(const R of REG){if(R.bb[2]<x0||R.bb[0]>x1||R.bb[3]<y0||R.bb[1]>y1||!R.cells.length)continue;for(const c of R.cells){const f=cellFill(c.c,cc);if(c.col!==f){ch.push([R,c,f]);if(ch.length>150)return false}}}
- if(!ch.length)return true;const g=TCv.getContext('2d'),zz=z*D,px=D/zz;g.setTransform(zz,0,0,zz,-x0*zz,-y0*zz);const touched=new Set();
+ if(!ch.length)return[];const g=TCv.getContext('2d'),zz=z*D,px=D/zz;g.setTransform(zz,0,0,zz,-x0*zz,-y0*zz);const touched=new Set();
  for(const[R,c,f]of ch){g.save();g.clip(R.p,'evenodd');g.fillStyle=c.col=f;g.fill(c.p);g.strokeStyle='rgba(8,10,12,.5)';g.lineWidth=.7*px;R.cells.forEach(n=>{if(n===c||c.nb?.has(n))g.stroke(n.p)});g.restore();touched.add(R)}
- g.strokeStyle='#0b1820';g.lineWidth=1.2*px;touched.forEach(R=>g.stroke(R.p));return true}
+ g.strokeStyle='#0b1820';g.lineWidth=1.2*px;touched.forEach(R=>g.stroke(R.p));return ch.map(([R,c])=>c.bb||R.bb)}
+function blitRects(bbs){const vw=cw/V.z,vh=ch/V.z;if(!TC||TC.z!==V.z||V.x<TC.x0||V.y<TC.y0||V.x+vw>TC.x1||V.y+vh>TC.y1){drawTerr();return}
+ if(!bbs.length)return;let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;bbs.forEach(b=>{x0=Math.min(x0,b[0]);y0=Math.min(y0,b[1]);x1=Math.max(x1,b[2]);y1=Math.max(y1,b[3])});x0-=3;y0-=3;x1+=3;y1+=3;x0=Math.max(x0,V.x);y0=Math.max(y0,V.y);x1=Math.min(x1,V.x+vw);y1=Math.min(y1,V.y+vh);if(x1<=x0||y1<=y0)return;
+ const k=TC.z*TC.D,sx=(x0-TC.x0)*k,sy=(y0-TC.y0)*k,sw=(x1-x0)*k,sh=(y1-y0)*k,m=V.z*DPR;tx.setTransform(1,0,0,1,0,0);tx.drawImage(TCv,sx,sy,sw,sh,(x0-V.x)*m,(y0-V.y)*m,(x1-x0)*m,(y1-y0)*m)}
 function drawTerr(force){const vw=cw/V.z,vh=ch/V.z,ok=TC&&TC.z===V.z&&V.x>=TC.x0&&V.y>=TC.y0&&V.x+vw<=TC.x1&&V.y+vh<=TC.y1;
  if(force||!TC||(!ok&&performance.now()-lastViewT>160))renderCache();
  tx.setTransform(1,0,0,1,0,0);tx.fillStyle='#183445';tx.fillRect(0,0,tc.width,tc.height);const sc=V.z/TC.z*DPR/TC.D;
@@ -851,11 +854,12 @@ const pos=(u,f)=>{const t=Math.min(1,u.pt+(u.t-u.pt)*f),A=C[u.from],B=C[u.to];re
 function drawHint(){const now=Date.now();toasts=toasts.filter(t=>t.until>now).slice(-3);let h='';
  if(S&&S.selU!=null){const u=S.u.find(x=>x.id===S.selU);if(u)h+=`<div class="good">${u.k==='army'?'Army of '+fmtN(u.n):u.k==='fleet'?'Fleet of '+Math.round(u.n)+' ships':'Air wing of '+Math.round(u.n)+' planes'} selected. Tap a city to send it. Tap it again to cancel.</div>`}
  h+=toasts.map(t=>`<div class="${t.c}">${t.t}</div>`).join('');$('#hint').innerHTML=h}
-let lastU=0,lastC=0,stale=false;function loop(t){const vd=viewDirty;if(vd){vb();viewDirty=false;lastViewT=t}
+let lastU=0,lastC=0,stale=false;function loop(t){try{loopBody(t)}catch(e){console.error(e)}requestAnimationFrame(loop)}
+function loopBody(t){const vd=viewDirty;if(vd){vb();viewDirty=false;lastViewT=t}
  if(terrDirty){drawTerr(true);terrDirty=false;stale=false}else if(vd){stale=!drawTerr()}else if(stale&&t-lastViewT>170){drawTerr(true);stale=false}
- else if(ownDirty&&t-lastOwnT>250){ownDirty=false;lastOwnT=t;if(patchCache())drawTerr();else drawTerr(true)}
+ else if(ownDirty&&t-lastOwnT>600){ownDirty=false;lastOwnT=t;const pb=patchCache();if(pb)blitRects(pb);else drawTerr(true)}
  if(S){if(citiesDirty)CL=null;if(vd||(citiesDirty&&t-lastC>400)){drawCities();lastC=t;citiesDirty=false}if(vd||((timer||dirty)&&t-lastU>(FXQ.length||S.u.some(u=>u.at==null&&inViewU(u))?90:300))){drawUnits();lastU=t;dirty=false}}
- if(toasts.length)drawHint();requestAnimationFrame(loop)}
+ if(toasts.length)drawHint()}
 
 // ---------- portraits (generic illustrations, not likenesses) ----------
 function portrait(k,cls=''){const z=N(k),L=z.lead,t=L[1].toLowerCase(),h=hash(L[0]),skin=['#e9c7a1','#dcb08a','#c99468','#b47c52'][h%4],hair=['#1b1b1b','#2f2420','#6b6b6b'][h%3];
@@ -1009,10 +1013,11 @@ function saveGame(slot,quiet){if(!S||S.over)return false;
  const meta={nation:nm(S.me),flag:N(S.me).cflag||(N(S.me).ind?N(S.me).f2||N(S.me).f:N(S.me).f),date:fmtD(S.date),saved:new Date().toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})};
  const ok=lsSet(SK(slot),data)&&lsSet(SK(slot)+'_meta',JSON.stringify(meta));
  if(!quiet)toast(ok?`Game saved${slot==='auto'?'':' in slot '+slot}`:'Could not save: this browser blocks storage',ok?'good':'bad');return ok}
+function fixSubs(){Object.keys(S.n).forEach(k=>{const seen=new Set([k]);let x=N(k).overK;while(x&&N(x)&&!N(x).ind&&N(x).overK){if(seen.has(x)){N(k).ind=true;N(k).overK=null;N(k).over=null;break}seen.add(x);x=N(x).overK}if(N(k).overK===k){N(k).ind=true;N(k).overK=null;N(k).over=null}});MEMO.clear()}
 function loadGame(slot){const r=lsGet(SK(slot));if(!r){toast('That save is empty','bad');return}
  let d;try{d=JSON.parse(r)}catch(e){toast('That save is damaged','bad');return}
  setPlay(false);S=d.S;uid=d.uid||1;S.wars=new Set(S.wars);S.hist=new Set(S.hist);S.unread=new Set(S.unread||[]);S.date=new Date(D0.getTime()+S.day*864e5);S.selU=null;S.chatWith=null;
- Object.values(S.n).forEach(z=>{z.capitulating=false});MEMO.clear();CL=null;toasts=[];
+ Object.values(S.n).forEach(z=>{z.capitulating=false});fixSubs();CL=null;toasts=[];
  $('#ov').style.display='none';$('#md').style.display='none';$('#mn').style.display='none';tab='city';paintCells(true);
  const c=capOf(S.me)||C[S.selC||0];fit();center(c.x,c.y,Math.max(fitZ*4,1.4));renderAll();toast(`Loaded: ${nm(S.me)}, ${fmtD(S.date)}. Press ▶ to continue.`,'good')}
 function slotRows(mode){return SLOTS.filter(sl=>mode==='load'||sl!=='auto').map(sl=>{const m=saveInfo(sl);
