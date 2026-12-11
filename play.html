@@ -392,6 +392,14 @@ function buildMap(geo){
  const P=C.filter(c=>c.port);
  P.forEach((a,ai)=>P.slice(ai+1).forEach(b=>{const d=Math.hypot(a.x-b.x,a.y-b.y);if(d>270)return;let land=0,n=0;for(let t=.12;t<=.88;t+=.04){n++;if(isLand(a.x+(b.x-a.x)*t,a.y+(b.y-a.y)*t))land++}
   if(land/n<=.12){a.nav.set(b.i,d);b.nav.set(a.i,d);if(d<175&&!a.adj.has(b.i)){a.adj.set(b.i,'s');b.adj.set(a.i,'s')}}}));
+ {const lr=(a,b)=>{let land=0,n=0;for(let t=.12;t<=.88;t+=.04){n++;if(isLand(a.x+(b.x-a.x)*t,a.y+(b.y-a.y)*t))land++}return land/n},dd=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y),
+  link=(a,b,f)=>{const d=dd(a,b);a.nav.set(b.i,d);b.nav.set(a.i,d);if((f||d<240)&&!a.adj.has(b.i)){a.adj.set(b.i,'s');b.adj.set(a.i,'s')}};
+  C.filter(c=>c.adj.size===0).forEach(a=>{const near=C.filter(x=>x!==a).sort((x,y)=>dd(a,x)-dd(a,y));if(a.port)near.filter(x=>x.port).slice(0,2).forEach(b=>link(a,b,1));if(a.adj.size===0){const b=near[0];a.adj.set(b.i,'l');b.adj.set(a.i,'l')}});
+  P.forEach(a=>{if(a.nav.size>=2)return;P.filter(b=>b!==a&&!a.nav.has(b.i)&&dd(a,b)<=380&&lr(a,b)<=.3).sort((x,y)=>dd(a,x)-dd(a,y)).slice(0,2-a.nav.size).forEach(b=>link(a,b))});
+  P.forEach(a=>{if(a.nav.size)return;const b=P.filter(b=>b!==a&&dd(a,b)<=520&&lr(a,b)<=.6).sort((x,y)=>dd(a,x)-dd(a,y))[0];if(b)link(a,b)});
+  const CAS=new Set(['Astrakhan','Baku','Rasht']);for(let it=0;it<20;it++){const comp=new Map();let id=0;P.forEach(c=>{if(comp.has(c.i))return;const q=[c.i];comp.set(c.i,id);while(q.length){const u=q.shift();for(const v of C[u].nav.keys())if(!comp.has(v)){comp.set(v,id);q.push(v)}}id++});if(id<2)break;
+   let best=null;P.forEach(a=>{if(CAS.has(a.name))return;P.forEach(b=>{if(CAS.has(b.name)||comp.get(a.i)>=comp.get(b.i))return;const d=dd(a,b);if(d>660)return;const l=lr(a,b);if(l>.4||d>560&&l>.1)return;const sc=d*(1+l*2);if(!best||sc<best[2])best=[a,b,sc]})});
+   if(!best)break;link(best[0],best[1])}}
  drawStatic();
 }
 function drawStatic(){REG.forEach(R=>{R.p=new Path2D(R.d);let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;R.rings.forEach(q=>q.R.forEach(([x,y])=>{x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y)}));R.bb=[x0,y0,x1,y1];R.cells.forEach(c=>c.p=new Path2D(c.d))});terrDirty=true}
